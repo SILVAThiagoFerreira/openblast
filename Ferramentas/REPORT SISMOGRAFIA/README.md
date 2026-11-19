@@ -68,17 +68,15 @@ Dentro dela são gerados:
 - pasta `entrada_csv/` com cópia dos CSVs processados
 
 Para até três pontos, PDF e PNG são uma única página A4 completa: resumo da
-campanha realizada, gráficos normativos e cartões dos pontos na mesma
+campanha realizada, gráficos normativos e blocos dos pontos na mesma
 composição. O escopo informa a quantidade de fontes processadas, a linha de
 índice de vibração usa o quadrado verde da referência e a conclusão aparece
 antes dos gráficos. Se a campanha tiver mais de três pontos, o PDF acrescenta
 páginas de continuação; o PNG continua representando a primeira página.
 
-Os pontos monitorados usam cartões horizontais de fundo branco, contorno fino,
-hierarquia tipográfica e status semântico em badge claro no canto superior
-direito. O cabeçalho foi reduzido a logo, metadados e uma régua discreta, sem
-selo circular ou faixa escura. O relatório mantém fundo branco como superfície
-principal e reserva o vermelho Enaex aos acentos e à sinalização normativa.
+Os pontos monitorados aparecem como blocos sem moldura, separados por fios
+finos: nome em negrito, tabela com fios horizontais e status em texto colorido
+à direita. O relatório usa fundo branco e vermelho Enaex apenas no título.
 
 Os logs ficam em `logs/`.
 
@@ -105,9 +103,9 @@ e raster web de 1430×763 px. O limite superior continua fixo para preservar a
 folga da conclusão técnica. A proporção é controlada por
 `charts.figure_height=4.8` e compartilhada entre Python e Canvas.
 
-O tratamento visual usa cartões quase planos, cabeçalhos editoriais em regra
-fina, badges de status claros e rodapé branco com fio vermelho. A mesma
-hierarquia é mantida no PDF/PNG e no gerador web.
+O relatório PDF/PNG usa fundo branco, sem cartões nem molduras: títulos em
+vermelho Enaex, rótulos de seção com fio fino, gráficos sem grade e com legenda
+abaixo. Cores vêm de `branding.palette` em `config.json`.
 
 ## Como executar
 

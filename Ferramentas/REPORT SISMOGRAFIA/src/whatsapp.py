@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Dict, List
 
+from .compliance import format_exceedance
 from .measurements import format_record_value
 
 
@@ -39,15 +40,30 @@ def build_whatsapp_note(records: List[Dict], summary: Dict, config: Dict) -> str
     ]
     below_limit = summary.get("all_below_configured_vibration_limit")
 
+    # Índice executivo: informativo, separado da conformidade normativa.
     if below_limit is False:
         vibration_status = f"⚠️ Índices de vibração: acima de {_fmt_limit(vib_limit)} mm/s. Pontos: {', '.join(over_limit_points) if over_limit_points else 'N/D'}."
-        status_final = f"⚠️ *STATUS:* Verificar pontos acima do limite da *{base_normativa}*."
     elif below_limit is True:
         vibration_status = f"✅ Índices de vibração: abaixo de {_fmt_limit(vib_limit)} mm/s."
-        status_final = f"✅ *STATUS:* Todos os parâmetros estão em conformidade com a *{base_normativa}*."
     else:
         vibration_status = "⚠️ Índices de vibração: dados insuficientes para avaliação."
-        status_final = f"⚠️ *STATUS:* Verificar dados ausentes para a *{base_normativa}*."
+
+    # Status normativo: derivado dos critérios da NBR 9653, nunca do índice executivo.
+    all_conforme = summary.get("all_conforme_abnt")
+    exceedance_points = summary.get("nbr_exceedance_points", [])
+    missing_points = summary.get("missing_evaluation_points", [])
+    status_lines: List[str] = []
+    if all_conforme is False:
+        status_lines.append(f"⚠️ *STATUS:* Verificar pontos acima dos limites da *{base_normativa}*:")
+        for entry in exceedance_points:
+            details = "; ".join(format_exceedance(item) for item in entry.get("exceedances", []))
+            status_lines.append(f"   • {entry.get('point_name') or 'N/D'}: {details}")
+        if missing_points:
+            status_lines.append(f"   • Dado ausente para avaliação: {', '.join(missing_points)}")
+    elif all_conforme is True:
+        status_lines.append(f"✅ *STATUS:* Todos os parâmetros estão em conformidade com a *{base_normativa}*.")
+    else:
+        status_lines.append(f"⚠️ *STATUS:* Verificar dados ausentes para a *{base_normativa}*.")
 
     point_lines: List[str] = []
     for record in records:
@@ -81,7 +97,7 @@ def build_whatsapp_note(records: List[Dict], summary: Dict, config: Dict) -> str
         *point_lines,
         "",
         "---",
-        status_final,
+        *status_lines,
         "",
         "_Consulte a imagem anexa para mais detalhes._",
         "",

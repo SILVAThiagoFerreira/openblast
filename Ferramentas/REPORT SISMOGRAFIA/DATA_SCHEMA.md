@@ -58,6 +58,22 @@ devem ser usados como evidência de uma campanha real.
 | `max_pspl` | object | maior pressão sonora da campanha; inclui `value_db`, `point_name` e `qualifier` |
 | `max_ppv` | object | maior PPV da campanha; inclui `value_mm_s`, `axis`, `point_name` e `qualifier` |
 | `max_pvs` | object | maior PVS da campanha; inclui `value_mm_s`, `point_name` e `qualifier` |
+| `nbr_exceedance_points` | array | pontos com critério normativo ultrapassado; cada item traz `point_name` e `exceedances` (ver 2.1). Lista vazia quando não há ultrapassagem |
+| `missing_evaluation_points` | array | nomes dos pontos sem avaliação normativa completa (dado ausente) |
+
+### 2.1 Avaliação por registro (`evaluation`)
+
+Campos gerados por `src/compliance.py` (e espelhados em `pages/js/compliance.js`)
+para cada registro processado.
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `overall_conforme_abnt` | boolean/null | `false` se qualquer critério falhar; `null` se algum critério não puder ser avaliado; `true` caso contrário |
+| `sound_ok` | boolean/null | PSPL contra `limits.sound_pressure_db` (134 dB(L)) |
+| `nbr_vibration_ok` | boolean/null | PPV de cada eixo contra a curva `limits.nbr9653_curve` na frequência do próprio eixo; `null` se um eixo com PPV não tiver frequência |
+| `vibration_status_ok` | boolean/null | índice executivo contra `limits.vibration_status_mm_s`; informativo, não define conformidade normativa |
+| `nbr_exceedances` | array | critérios ultrapassados. Item PSPL: `criterion="pspl"`, `axis=null`, `value`, `limit`, `freq_hz=null`. Item PPV: `criterion="ppv_nbr9653"`, `axis` (`Tran`/`Vert`/`Long`), `value`, `limit` (limite interpolado), `freq_hz` |
+| `missing_criteria` | array | dados faltantes para avaliação, em forma de chave (`pspl_db` ou `<campo_ppv>:freq_hz`) |
 
 ## 3. Manifesto De Execução
 

@@ -56,6 +56,24 @@ Pages.
 - A publicação usa `https://silvathiagoferreira.github.io/report-sismografia/`
   e a pasta `docs/` do repositório dedicado.
 
+- Relatório PDF/PNG redesenhado para fundo branco sem caixas: título vermelho
+  em maiúsculas, subtítulo cinza, rótulos de seção com fio fino, gráficos sem
+  grade nem moldura, rótulos diretos nos pontos, legenda abaixo do gráfico,
+  tabelas só com fios horizontais e rodapé com régua fina. A paleta foi
+  atualizada em `config.json` (vermelho #B5121B, grafite #3D4148, cinza #8A8F96,
+  guia rosa #E3B5B8). A versão web (`pages/`, `docs/`) ainda usa o visual anterior.
+
+- Ultrapassagens da NBR 9653 passaram a aparecer explicitamente na nota
+  WhatsApp (critério, valor medido e limite, com frequência para PPV), na
+  conclusão do PDF/PNG (pontos acima da norma e dados ausentes) e no cartão do
+  ponto (motivo ao lado do status, célula ultrapassada em vermelho). Antes, o
+  status da nota dependia só do índice executivo (0,8 mm/s) e não avaliava a
+  pressão acústica de 134 dB(L); um ponto acima da norma podia sair como
+  “Todos os parâmetros estão em conformidade”. A regra está em `SPEC.md`
+  (Regras De Negócio) e a estrutura em `DATA_SCHEMA.md` (2.1).
+- Ponto com PPV medido mas sem frequência do eixo passou a ser dado ausente
+  (`DADO AUSENTE`), e não conforme por omissão.
+
 ## Entregáveis
 
 - arquivos de documentação completos

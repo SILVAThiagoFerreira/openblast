@@ -7,8 +7,10 @@ import fitz
 from PIL import Image
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfgen import canvas
 
+from .compliance import AXIS_FIELDS, format_exceedance
 from .measurements import format_number, format_record_value
 
 
@@ -138,20 +140,18 @@ def _draw_round_rect(c: canvas.Canvas, x: float, y: float, w: float, h: float, r
 
 
 def _section_header(c: canvas.Canvas, x: float, y: float, w: float, h: float, title: str, color: str | None = None, colors: Dict[str, str] = COLORS, align: str = "left", rule_width: float = 0.85, accent_width: float = 26.0):
-    color = color or colors["dark"]
-    c.setStrokeColor(colors["line"])
-    c.setLineWidth(rule_width)
-    c.line(x, y + h - 1, x + w, y + h - 1)
-    c.setFillColor(colors["red"])
-    accent_x = x if align != "center" else x + (w - accent_width) / 2
-    c.rect(accent_x, y + h - 2, accent_width, 2, stroke=0, fill=1)
+    """Rótulo de seção em cinza, seguido de um único fio fino abaixo."""
+    color = color or colors["muted"]
     c.setFillColor(color)
-    c.setFont("Helvetica-Bold", 9)
-    baseline = y + h - 13
+    c.setFont("Helvetica-Bold", 8.5)
+    baseline = y + h - 9
     if align == "center":
         c.drawCentredString(x + w / 2, baseline, title)
     else:
-        c.drawString(x + 12, baseline, title)
+        c.drawString(x, baseline, title)
+    c.setStrokeColor(colors["line"])
+    c.setLineWidth(rule_width)
+    c.line(x, y + 1, x + w, y + 1)
 
 
 def _draw_text(c: canvas.Canvas, text: str, x: float, y: float, size: float = 8, color: str = COLORS["text"], bold: bool = False):
@@ -177,67 +177,96 @@ def _draw_header(c: canvas.Canvas, config: Dict, records: List[Dict], summary: D
     logo = Path(config.get("branding", {}).get("logo_path", "assets/enaex_logo.png"))
     if not logo.is_absolute():
         logo = Path(__file__).resolve().parents[1] / logo
-    _fit_image(c, logo, margin, PAGE_H - 62, 112, 30)
+    _fit_image(c, logo, PAGE_W - margin - 112, PAGE_H - 62, 112, 30)
     project = config.get("project", {})
-    title = project.get("title", "MONITORAMENTO SISMOGRÁFICO")
-    client = summary.get("client") or config.get("project", {}).get("client_default", "US MINERAÇÃO VALE-VERDE")
+    title = str(project.get("title", "MONITORAMENTO SISMOGRÁFICO")).upper()
+    client = summary.get("client") or project.get("client_default", "US MINERAÇÃO VALE-VERDE")
     event_date = fmt_date_iso(summary.get("event_date"))
-    _draw_text(c, str(title), margin, PAGE_H - 105, 15, colors["dark"], bold=True)
-    c.setFillColor(colors["red"])
-    c.rect(margin, PAGE_H - 112, 30, 1.5, stroke=0, fill=1)
-    _draw_text(c, str(client).upper(), margin, PAGE_H - 127, 10.5, colors["muted"], bold=True)
-    _draw_text(c, f"{event_date}  |  {len(records)} pontos monitorados", margin, PAGE_H - 143, 7.5, colors["muted"])
-    c.setStrokeColor(colors["line"])
-    c.setLineWidth(0.65)
-    c.line(margin, PAGE_H - 151, PAGE_W - margin, PAGE_H - 151)
-    meta = f"RELATÓRIO TÉCNICO  |  {len(records)} PONTOS"
-    c.setFillColor(colors["muted"])
-    c.setFont("Helvetica", 7)
-    c.drawRightString(PAGE_W - margin, PAGE_H - 46, meta)
+    _draw_text(c, title, margin, PAGE_H - 112, 20, colors["red"], bold=True)
+    subtitle = f"Campanha de {event_date} · {client} · {len(records)} ponto(s) monitorado(s)"
+    _draw_text(c, subtitle, margin, PAGE_H - 130, 9.5, colors["muted"])
 
 
 def _draw_scope(c: canvas.Canvas, x: float, y: float, w: float, h: float, config: Dict, records: List[Dict], summary: Dict, colors: Dict[str, str]):
     layout = _report_layout(config)
-    labels = _report_text(config)
-    _draw_round_rect(c, x, y, w, h, radius=layout["card_radius"], fill=colors["white"], stroke=colors["line"], line_width=layout["card_border_width"], colors=colors)
-    _section_header(
-        c, x + 12, y + h - layout["section_header_height"], w - 24, layout["section_header_height"],
-        labels["scope_title"], color=colors["dark"], colors=colors,
-        rule_width=layout["section_rule_width"], accent_width=layout["section_accent_width"],
-    )
-    y0 = y + h - 32
-    event_date = fmt_date_iso(summary.get("event_date"))
-    client = summary.get("client") or config.get("project", {}).get("client_default", "N/D")
-    _draw_text(c, f"Data do evento: {event_date}", x + 12, y0, 8)
-    _draw_text(c, f"Cliente: {client}", x + 12, y0 - 11, 8)
-    _draw_text(c, f"Pontos monitorados: {len(records)} fonte(s) de dados de sismógrafos processadas com sucesso.", x + 12, y0 - 22, 8)
+    # Sem rótulo próprio: fica abaixo de "Resumo da Campanha Realizada".
+    # Data e cliente já aparecem no subtítulo do cabeçalho; aqui fica só o essencial.
+    y0 = y + h - 10
+    _draw_text(c, f"Pontos monitorados: {len(records)} fonte(s) de dados processadas com sucesso.", x, y0, 8, colors["text"])
     if config.get("report", {}).get("show_vibration_index", True):
         vib_limit = config.get("limits", {}).get("vibration_status_mm_s", 0.8)
-        status = "abaixo" if summary.get("all_below_configured_vibration_limit") else "acima"
-        status_color = colors["green"] if summary.get("all_below_configured_vibration_limit") else colors["red"]
-        _draw_text(c, f"■ Índices de vibração: {status} de {str(vib_limit).replace('.', ',')} mm/s.", x + 12, y0 - 33, 8, status_color, bold=True)
+        ok = bool(summary.get("all_below_configured_vibration_limit"))
+        status = "abaixo" if ok else "acima"
+        status_color = colors["green"] if ok else colors["red"]
+        _draw_text(c, f"Índices de vibração: {status} de {str(vib_limit).replace('.', ',')} mm/s.", x, y0 - 12, 8, status_color, bold=True)
+
+
+def _fit_text(text: str, size: float, max_width: float, bold: bool = False) -> str:
+    """Corta o texto com reticências para caber na largura disponível."""
+    font = "Helvetica-Bold" if bold else "Helvetica"
+    text = str(text)
+    if stringWidth(text, font, size) <= max_width:
+        return text
+    trimmed = text
+    while trimmed and stringWidth(trimmed + "...", font, size) > max_width:
+        trimmed = trimmed[:-1]
+    return trimmed.rstrip() + "..."
+
+
+def _conformity_text(summary: Dict) -> str:
+    """Conclusão normativa com os nomes dos pontos reprovados e os dados ausentes."""
+    if summary.get("all_conforme_abnt") is True:
+        return "Todos os pontos abaixo dos limites da ABNT NBR 9653:2018."
+    exceedance_names = [entry.get("point_name") or "N/D" for entry in summary.get("nbr_exceedance_points", [])]
+    missing_names = summary.get("missing_evaluation_points", [])
+    parts: List[str] = []
+    if exceedance_names:
+        parts.append("Acima da ABNT NBR 9653:2018: " + ", ".join(exceedance_names) + " (ver cartões)")
+    if missing_names:
+        parts.append("Dado ausente para avaliação: " + ", ".join(missing_names))
+    return "; ".join(parts) if parts else "Há ponto(s) acima de limite ou com dado ausente para avaliação."
+
+
+def _exceeded_fields(record: Dict) -> set:
+    """Campos de medição que ultrapassaram um critério normativo (para destaque na tabela)."""
+    fields = set()
+    for item in record.get("evaluation", {}).get("nbr_exceedances", []):
+        if item.get("criterion") == "pspl":
+            fields.add("pspl_db")
+        elif item.get("criterion") == "ppv_nbr9653":
+            fields.add(AXIS_FIELDS[item["axis"]])
+    return fields
+
+
+def _point_reason_text(record: Dict) -> str:
+    """Motivo curto exibido no cartão: critérios ultrapassados ou dado ausente."""
+    evaluation = record.get("evaluation", {})
+    items = evaluation.get("nbr_exceedances", [])
+    if items:
+        return " · ".join(format_exceedance(item) for item in items)
+    if evaluation.get("overall_conforme_abnt") is None:
+        return "Dado ausente para avaliação ABNT"
+    return ""
 
 
 def _draw_conclusion(c: canvas.Canvas, x: float, y: float, w: float, h: float, records: List[Dict], summary: Dict, config: Dict, colors: Dict[str, str]):
     layout = _report_layout(config)
     labels = _report_text(config)
-    _draw_round_rect(c, x, y, w, h, radius=layout["card_radius"], fill=colors["white"], stroke=colors["line"], line_width=layout["card_border_width"], colors=colors)
     _section_header(
-        c, x + 12, y + h - layout["section_header_height"], w - 24, layout["section_header_height"],
-        labels["conclusion_title"], color=colors["dark"], colors=colors,
-        rule_width=layout["section_rule_width"], accent_width=layout["section_accent_width"],
+        c, x, y + h - layout["section_header_height"], w, layout["section_header_height"],
+        labels["conclusion_title"], colors=colors, rule_width=layout["section_rule_width"],
     )
 
     rows = [
-        ("Conformidade", "Todos os pontos abaixo dos limites da ABNT NBR 9653:2018." if summary.get("all_conforme_abnt") else "Há ponto(s) acima de limite ou com dado ausente para avaliação."),
+        ("Conformidade", _conformity_text(summary)),
         ("Maior PSPL", f"{fmt_num(summary.get('max_pspl', {}).get('value_db'), 1, qualifier=summary.get('max_pspl', {}).get('qualifier'))} dB(L) | {summary.get('max_pspl', {}).get('point_name') or 'N/D'}"),
         ("Maior PPV", f"{fmt_num(summary.get('max_ppv', {}).get('value_mm_s'), 3, qualifier=summary.get('max_ppv', {}).get('qualifier'))} mm/s | {summary.get('max_ppv', {}).get('point_name') or 'N/D'}"),
         ("Maior PVS", f"{fmt_num(summary.get('max_pvs', {}).get('value_mm_s'), 3, qualifier=summary.get('max_pvs', {}).get('qualifier'))} mm/s | {summary.get('max_pvs', {}).get('point_name') or 'N/D'}"),
     ]
-    table_x, table_y = x + 12, y + 8
+    table_x, table_y = x, y + 8
     row_h = 11
     col1 = 88
-    total_w = w - 24
+    total_w = w
     for i, (label, value) in enumerate(rows):
         yy = table_y + (len(rows) - 1 - i) * row_h
         if i < len(rows) - 1:
@@ -245,19 +274,21 @@ def _draw_conclusion(c: canvas.Canvas, x: float, y: float, w: float, h: float, r
             c.setLineWidth(0.4)
             c.line(table_x, yy, table_x + total_w, yy)
         _draw_text(c, label, table_x, yy + 3, 7, colors["muted"], bold=True)
-        _draw_text(c, value, table_x + col1, yy + 3, 7, colors["text"])
+        value_color = colors["text"]
+        if label == "Conformidade" and summary.get("all_conforme_abnt") is False:
+            value_color = colors["status_verificar_text"]
+        _draw_text(c, _fit_text(value, 7, total_w - col1 - 4), table_x + col1, yy + 3, 7, value_color)
 
 
 def _draw_chart_card(c: canvas.Canvas, x: float, y: float, w: float, h: float, title: str, image_path: str, colors: Dict[str, str], layout: Dict[str, float]):
-    _draw_round_rect(c, x, y, w, h, radius=layout["card_radius"], fill=colors["white"], stroke=colors["line"], line_width=layout["card_border_width"], colors=colors)
+    """Gráfico sem moldura: rótulo cinza com fio fino e a imagem logo abaixo."""
     header_h = layout["chart_header_height"]
-    padding = layout["chart_inner_padding"]
     _section_header(
-        c, x + padding, y + h - header_h, w - 2 * padding, header_h, title,
-        color=colors["dark"], colors=colors, align="center",
-        rule_width=layout["section_rule_width"], accent_width=layout["section_accent_width"],
+        c, x, y + h - header_h, w, header_h, title,
+        colors=colors, rule_width=layout["section_rule_width"],
     )
-    _fit_image(c, image_path, x + padding, y + padding, w - 2 * padding, h - header_h - 2 * padding)
+    padding = layout["chart_inner_padding"]
+    _fit_image(c, image_path, x, y + padding, w, h - header_h - 2 * padding)
 
 
 def _point_status_text(record: Dict, colors: Dict[str, str] = COLORS) -> Tuple[str, str]:
@@ -309,79 +340,78 @@ def _draw_status_badge(c: canvas.Canvas, x: float, y: float, w: float, h: float,
 
 def _draw_point_card(c: canvas.Canvas, x: float, y: float, w: float, h: float, record: Dict, colors: Dict[str, str], layout: Dict[str, float] | None = None):
     layout = layout or _report_layout({})
-    _draw_round_rect(
-        c, x, y, w, h,
-        radius=layout["card_radius"],
-        fill=colors["white"],
-        stroke=colors["line"],
-        line_width=layout["card_border_width"],
-        colors=colors,
-    )
     point_header_h = layout["point_header_height"]
     divider_y = y + h - point_header_h
     c.setStrokeColor(colors["line"])
     c.setLineWidth(0.55)
-    c.line(x + 12, divider_y, x + w - 12, divider_y)
-    _draw_text(c, str(record.get("point_name", "PONTO MONITORADO")).upper(), x + 12, y + h - 12, 8.3, colors["dark"], bold=True)
+    c.line(x, divider_y, x + w, divider_y)
+    _draw_text(c, str(record.get("point_name", "PONTO MONITORADO")).upper(), x, y + h - 12, 8.3, colors["dark"], bold=True)
 
-    table_x = x + 12
+    table_x = x
     table_y = y + 7
     row_h = 11
     label_w = 42
+    # Cada célula carrega o campo medido: células que ultrapassam a norma ficam em vermelho.
     col_pairs = [
-        [("Data", fmt_date_iso(record.get("event_date"))), ("PSPL", f"{format_record_value(record, 'pspl_db', 1)} dB(L)"), ("Mic", f"{format_record_value(record, 'mic_freq_hz', 1)} Hz")],
-        [("PVS", f"{format_record_value(record, 'pvs_mm_s', 3)} mm/s"), ("SD", format_record_value(record, 'scaled_distance', 1)), ("Dist / Carga", f"{format_record_value(record, 'gps_distance_m', 1)} m | {format_record_value(record, 'charge_kg', 1)} kg")],
-        [("Tran", f"{format_record_value(record, 'tran_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'tran_freq_hz', 1)} Hz"), ("Vert", f"{format_record_value(record, 'vert_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'vert_freq_hz', 1)} Hz"), ("Long", f"{format_record_value(record, 'long_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'long_freq_hz', 1)} Hz")],
+        [("Data", fmt_date_iso(record.get("event_date")), None), ("PSPL", f"{format_record_value(record, 'pspl_db', 1)} dB(L)", "pspl_db"), ("Mic", f"{format_record_value(record, 'mic_freq_hz', 1)} Hz", None)],
+        [("PVS", f"{format_record_value(record, 'pvs_mm_s', 3)} mm/s", None), ("SD", format_record_value(record, 'scaled_distance', 1), None), ("Dist / Carga", f"{format_record_value(record, 'gps_distance_m', 1)} m | {format_record_value(record, 'charge_kg', 1)} kg", None)],
+        [("Tran", f"{format_record_value(record, 'tran_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'tran_freq_hz', 1)} Hz", "tran_ppv_mm_s"), ("Vert", f"{format_record_value(record, 'vert_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'vert_freq_hz', 1)} Hz", "vert_ppv_mm_s"), ("Long", f"{format_record_value(record, 'long_ppv_mm_s', 3)} mm/s | {format_record_value(record, 'long_freq_hz', 1)} Hz", "long_ppv_mm_s")],
     ]
+    exceeded = _exceeded_fields(record)
     # Renderiza em três blocos horizontais, cada bloco com 3 linhas.
     block_w = 135
     for block_idx, rows in enumerate(col_pairs):
         bx = table_x + block_idx * (block_w + 5)
-        for i, (label, value) in enumerate(rows):
+        for i, (label, value, field) in enumerate(rows):
             yy = table_y + (2 - i) * row_h
-            c.setFillColor(colors["light_green"])
-            c.rect(bx, yy, label_w, row_h, fill=1, stroke=0)
             if i < 2:
                 c.setStrokeColor(colors["line"])
                 c.setLineWidth(0.35)
                 c.line(bx + label_w, yy, bx + block_w, yy)
+            value_color = colors["status_verificar_text"] if field in exceeded else colors["text"]
             _draw_text(c, label, bx + 5, yy + 3, 5.8, colors["text"], bold=True)
-            _draw_text(c, value, bx + label_w + 5, yy + 3, 5.8, colors["text"])
+            _draw_text(c, value, bx + label_w + 5, yy + 3, 5.8, value_color, bold=field in exceeded)
 
     label, color = _point_status_text(record, colors)
-    btn_w = layout["status_badge_width"]
-    btn_h = layout["status_badge_height"]
-    _draw_status_badge(
-        c,
-        x + w - btn_w - 12,
-        y + h - btn_h - 1,
-        btn_w,
-        btn_h,
-        label,
-        color,
-        colors,
-        radius=layout["status_badge_radius"],
-    )
+    _draw_status_label(c, x + w, y + h - 12, label, color, colors)
+
+    # Motivo do status no próprio cartão, à esquerda do selo, na mesma linha do nome.
+    reason = _point_reason_text(record)
+    if reason:
+        status_w = stringWidth(label, "Helvetica-Bold", 7)
+        name_w = stringWidth(str(record.get("point_name", "PONTO MONITORADO")).upper(), "Helvetica-Bold", 8.3)
+        reason_right = x + w - status_w - 12
+        max_w = reason_right - (x + name_w + 14)
+        if max_w > 40:
+            reason_color = colors["status_verificar_text"] if label == "VERIFICAR" else colors["muted"]
+            c.setFillColor(reason_color)
+            c.setFont("Helvetica", 6)
+            c.drawRightString(reason_right, y + h - 12, _fit_text(reason, 6, max_w))
+
+
+def _draw_status_label(c: canvas.Canvas, right_x: float, baseline: float, label: str, color: str, colors: Dict[str, str]):
+    """Status em texto simples, alinhado à direita, sem caixa colorida."""
+    c.setFillColor(color)
+    c.setFont("Helvetica-Bold", 7)
+    c.drawRightString(right_x, baseline, label)
 
 
 def _draw_footer(c: canvas.Canvas, config: Dict, colors: Dict[str, str]):
     layout = _report_layout(config)
     footer_h = layout["footer_height"]
-    accent_h = min(layout["footer_accent_height"], footer_h / 2)
     side = layout["footer_side_padding"]
     c.setFillColor(colors["white"])
     c.rect(0, 0, PAGE_W, footer_h, stroke=0, fill=1)
-    c.setFillColor(colors["red"])
-    c.rect(0, footer_h - accent_h, PAGE_W, accent_h, stroke=0, fill=1)
-
-    base = config.get("project", {}).get("base_normativa", "ABNT NBR 9653:2018")
-    _draw_text(c, f"Base normativa: {base}", side, 10.5, 7.5, colors["muted"])
-    c.setStrokeColor(colors["line"])
+    # Régua fina escura no topo rodapé; texto pequeno, cinza e alinhado à direita.
+    c.setStrokeColor(colors["dark"])
     c.setLineWidth(0.6)
-    c.line(PAGE_W - 148, 8, PAGE_W - 148, footer_h - 8)
-    c.setFillColor(colors["dark"])
-    c.setFont("Helvetica-Bold", 8.5)
-    c.drawRightString(PAGE_W - side, 10.5, str(config.get("project", {}).get("footer_badge", "DNA  •  ENAEX")))
+    c.line(side, footer_h, PAGE_W - side, footer_h)
+    base = config.get("project", {}).get("base_normativa", "ABNT NBR 9653:2018")
+    footer_badge = config.get("project", {}).get("footer_badge", "DNA  •  ENAEX")
+    footer_text = f"BASE NORMATIVA: {base.upper()}   ·   {footer_badge}"
+    c.setFillColor(colors["muted"])
+    c.setFont("Helvetica", 6.5)
+    c.drawRightString(PAGE_W - side, footer_h / 2 - 2, footer_text)
 
 
 def _first_page_layout(config: Dict | None = None) -> Dict[str, float]:
@@ -415,20 +445,16 @@ def build_pdf_report(records: List[Dict], summary: Dict, config: Dict, charts: D
     margin = report_layout["page_margin"]
     layout = _first_page_layout(config)
     _draw_header(c, config, records, summary, colors)
-    _draw_text(c, labels["executive_title"], margin, 652, 16, colors["text"])
-    c.setFillColor(colors["red"])
-    c.rect(margin, 645, report_layout["section_accent_width"], 1.5, stroke=0, fill=1)
-    _draw_scope(c, margin, 566, PAGE_W - 2 * margin, 72, config, records, summary, colors)
-    _draw_conclusion(c, margin, 488, PAGE_W - 2 * margin, 72, records, summary, config, colors)
+    _section_header(c, margin, 650, PAGE_W - 2 * margin, 20, labels["executive_title"], colors=colors, rule_width=report_layout["section_rule_width"])
+    _draw_scope(c, margin, 566, PAGE_W - 2 * margin, 58, config, records, summary, colors)
+    _draw_conclusion(c, margin, 494, PAGE_W - 2 * margin, 72, records, summary, config, colors)
 
     chart_gap = report_layout["chart_column_gap"]
     chart_w = (PAGE_W - 2 * margin - chart_gap) / 2
     _draw_chart_card(c, margin, layout["chart_y"], chart_w, layout["chart_h"], labels["pressure_chart_title"], charts["pressure_chart"], colors, report_layout)
     _draw_chart_card(c, margin + chart_w + chart_gap, layout["chart_y"], chart_w, layout["chart_h"], labels["vibration_chart_title"], charts["vibration_chart"], colors, report_layout)
 
-    _draw_text(c, labels["points_title"], margin, layout["points_title_y"], 16, colors["text"])
-    c.setFillColor(colors["red"])
-    c.rect(margin, layout["points_title_y"] - 7, report_layout["section_accent_width"], 1.5, stroke=0, fill=1)
+    _section_header(c, margin, layout["points_title_y"] - 6, PAGE_W - 2 * margin, 20, labels["points_title"], colors=colors, rule_width=report_layout["section_rule_width"])
     y = layout["first_card_y"]
     card_h = layout["card_height"]
     for record in records[:FIRST_PAGE_CARD_SLOTS]:
@@ -445,9 +471,7 @@ def build_pdf_report(records: List[Dict], summary: Dict, config: Dict, charts: D
         remaining = records[FIRST_PAGE_CARD_SLOTS:]
         for idx in range(0, len(remaining), 8):
             batch = remaining[idx:idx + 8]
-            _draw_text(c, labels["continued_points_title"], margin, PAGE_H - 55, 16, colors["text"])
-            c.setFillColor(colors["red"])
-            c.rect(margin, PAGE_H - 62, report_layout["section_accent_width"], 1.5, stroke=0, fill=1)
+            _section_header(c, margin, PAGE_H - 70, PAGE_W - 2 * margin, 20, labels["continued_points_title"], colors=colors, rule_width=report_layout["section_rule_width"])
             yy = PAGE_H - 120
             for record in batch:
                 _draw_point_card(c, margin, yy, PAGE_W - 2 * margin, card_h, record, colors, report_layout)

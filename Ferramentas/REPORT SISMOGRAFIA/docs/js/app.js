@@ -1,211 +1,407 @@
-/* App controller: carrega dados (demo embutida ou upload), aplica filtros,
- * renderiza KPIs e delega os gráficos a SismoCharts.
- */
-(function () {
-  'use strict';
+// Orquestrador: drop de CSVs → parser → compliance → charts → pdf → png → zip.
+// Roda 100% no navegador; nenhum arquivo sai do computador.
 
-  var STATE = {
-    all: [],           // registros parseados
-    curve: 'nbr9653',
-    year: '', month: '', point: ''
+(() => {
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("file-input");
+  const pickBtn = document.getElementById("pick-btn");
+  const exampleBtn = document.getElementById("example-btn");
+  const listEl = document.getElementById("file-list");
+  const generateBtn = document.getElementById("generate-btn");
+  const clearBtn = document.getElementById("clear-btn");
+  const statusEl = document.getElementById("status");
+  const resultsSection = document.getElementById("results-section");
+  const resultsGrid = document.getElementById("results-grid");
+  const zipLink = document.getElementById("zip-link");
+  const zipMeta = document.getElementById("zip-meta");
+  const clientInput = document.getElementById("client-input");
+  const vibrationTargetInput = document.getElementById("vibration-target-input");
+  const showVibrationIndexInput = document.getElementById("show-vibration-index-input");
+
+  /** @type {File[]} */
+  let selected = [];
+  /** Última geração — usada só para revogar URLs anteriores no clear. */
+  let lastArtifactUrls = [];
+
+  const formatBytes = (n) => {
+    if (n === 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB"];
+    const idx = Math.min(units.length - 1, Math.floor(Math.log10(n) / 3));
+    const value = n / Math.pow(1024, idx);
+    return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
+  };
+  const setStatus = (text, kind = "") => {
+    statusEl.textContent = text || "";
+    statusEl.classList.remove("is-error", "is-ok");
+    if (kind) statusEl.classList.add(`is-${kind}`);
+  };
+  const escapeHtml = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const renderList = () => {
+    listEl.innerHTML = "";
+    for (const [idx, f] of selected.entries()) {
+      const li = document.createElement("li");
+      li.className = "file-item";
+      li.innerHTML = `
+        <span class="file-item__dot" aria-hidden="true"></span>
+        <span class="file-item__name">${escapeHtml(f.name)}</span>
+        <span class="file-item__size">${formatBytes(f.size)}</span>
+        <button type="button" class="file-item__remove" data-idx="${idx}" aria-label="Remover ${escapeHtml(f.name)}">Remover</button>
+      `;
+      listEl.appendChild(li);
+    }
+    generateBtn.disabled = selected.length === 0;
+    clearBtn.hidden = selected.length === 0;
   };
 
-  var $ = function (id) { return document.getElementById(id); };
-
-  // -------- Data loading --------
-  function loadDemo() {
-    return fetch('data/demo/manifest.json', { cache: 'no-store' })
-      .then(function (r) {
-        if (!r.ok) throw new Error('sem demo');
-        return r.json();
-      })
-      .then(function (manifest) {
-        var files = (manifest && manifest.files) || [];
-        return Promise.all(files.map(function (name) {
-          return fetch('data/demo/' + encodeURIComponent(name))
-            .then(function (r) { return r.text(); })
-            .then(function (text) { return SismoParser.parseSismoCsv(name, text); });
-        }));
-      });
-  }
-
-  function loadFromFiles(fileList) {
-    var arr = Array.from(fileList).filter(function (f) { return /\.csv$/i.test(f.name); });
-    return Promise.all(arr.map(function (f) {
-      return f.text().then(function (text) { return SismoParser.parseSismoCsv(f.name, text); });
-    }));
-  }
-
-  // -------- Filters --------
-  function unique(arr) { return Array.from(new Set(arr)).filter(function (v) { return v != null && v !== ''; }); }
-
-  function refreshFilterOptions() {
-    var years  = unique(STATE.all.map(function (r) { return r.event_iso ? r.event_iso.slice(0,4) : null; })).sort();
-    var months = unique(STATE.all.map(function (r) { return r.event_iso ? r.event_iso.slice(5,7) : null; })).sort();
-    var points = unique(STATE.all.map(function (r) { return r.point_name; })).sort();
-
-    fillSelect($('f-year'),  years,  'Todos os anos');
-    fillSelect($('f-month'), months.map(function (m) { return { v: m, label: monthLabel(m) }; }), 'Todos os meses');
-    fillSelect($('f-point'), points, 'Todos os pontos');
-  }
-  function monthLabel(m) {
-    var names = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-    var i = parseInt(m, 10) - 1;
-    return (i >= 0 && i < 12) ? (names[i] + ' (' + m + ')') : m;
-  }
-  function fillSelect(sel, options, allLabel) {
-    var current = sel.value;
-    sel.innerHTML = '';
-    var opt = document.createElement('option'); opt.value = ''; opt.textContent = allLabel;
-    sel.appendChild(opt);
-    options.forEach(function (o) {
-      var el = document.createElement('option');
-      if (typeof o === 'string') { el.value = o; el.textContent = o; }
-      else                       { el.value = o.v; el.textContent = o.label; }
-      sel.appendChild(el);
-    });
-    if (Array.from(sel.options).some(function (o) { return o.value === current; })) sel.value = current;
-  }
-
-  function applyFilters(records) {
-    return records.filter(function (r) {
-      if (STATE.year  && (!r.event_iso || r.event_iso.slice(0,4) !== STATE.year))  return false;
-      if (STATE.month && (!r.event_iso || r.event_iso.slice(5,7) !== STATE.month)) return false;
-      if (STATE.point && r.point_name !== STATE.point) return false;
-      return true;
-    });
-  }
-
-  // -------- KPIs --------
-  function fmt(v, digits) {
-    if (v == null || isNaN(v)) return '—';
-    return v.toLocaleString('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  }
-  function updateKPIs(records) {
-    $('kpi-events').textContent = records.length.toLocaleString('pt-BR');
-    $('kpi-events-foot').textContent = records.length + ' eventos após filtro';
-
-    var withPpv = records.map(function (r) {
-      var d = SismoCompliance.dominantAxis(r);
-      return d ? { v: d.ppv, f: d.freq, name: r.point_name } : null;
-    }).filter(Boolean);
-    var maxPpv = withPpv.reduce(function (a, b) { return a && a.v > b.v ? a : b; }, null);
-    $('kpi-ppv').textContent = maxPpv ? fmt(maxPpv.v, 2) + ' mm/s' : '—';
-    var lim = maxPpv ? SismoCompliance.interpolateLimit(maxPpv.f, SismoCompliance.CURVES.nbr9653) : null;
-    $('kpi-ppv-foot').textContent = maxPpv
-      ? 'NBR 9653 @ ' + fmt(maxPpv.f, 1) + ' Hz: ' + fmt(lim, 1) + ' mm/s'
-      : ' ';
-
-    var evaluated = records.map(function (r) { return SismoCompliance.evaluate(r, STATE.curve); });
-    var judged = evaluated.filter(function (e) { return e.conforme != null; });
-    var ok = judged.filter(function (e) { return e.conforme; }).length;
-    var pct = judged.length ? (ok / judged.length * 100) : null;
-    $('kpi-conf').textContent = pct == null ? '—' : fmt(pct, 1) + '%';
-    $('kpi-conf-foot').textContent = judged.length ? (ok + ' de ' + judged.length + ' abaixo de ' + labelCurve(STATE.curve)) : ' ';
-    $('kpi-conf').classList.toggle('alert', pct != null && pct < 100);
-
-    var maxAir = records.reduce(function (a, r) { return (r.pspl_db != null && (!a || r.pspl_db > a.pspl_db)) ? r : a; }, null);
-    $('kpi-air').textContent = maxAir ? fmt(maxAir.pspl_db, 1) + ' dBL' : '—';
-    var above = records.filter(function (r) { return r.pspl_db != null && r.pspl_db > 134; }).length;
-    $('kpi-air-foot').textContent = above ? (above + ' acima de 134 dBL (NBR)') : 'Abaixo de 134 dBL';
-    $('kpi-air').classList.toggle('alert', above > 0);
-  }
-  function labelCurve(k) {
-    return {
-      'nbr9653': 'NBR 9653',
-      'din4150-2': 'DIN 4150-3 L2',
-      'din4150-3': 'DIN 4150-3 L3',
-      'usbm': 'USBM RI 8507'
-    }[k] || k;
-  }
-
-  // -------- Chips --------
-  function updateChips() {
-    var chips = [];
-    chips.push({ id: 'crit', label: 'Critério: ' + labelCurve(STATE.curve), removable: false });
-    if (STATE.year)  chips.push({ id: 'year',  label: 'Ano: '   + STATE.year });
-    if (STATE.month) chips.push({ id: 'month', label: 'Mês: '   + monthLabel(STATE.month) });
-    if (STATE.point) chips.push({ id: 'point', label: 'Ponto: ' + STATE.point });
-    var wrap = $('chip-row');
-    wrap.innerHTML = '';
-    chips.forEach(function (c) {
-      var el = document.createElement('span');
-      el.className = 'chip';
-      el.textContent = c.label;
-      if (c.removable !== false) {
-        var x = document.createElement('span');
-        x.className = 'x'; x.textContent = '×';
-        x.onclick = function () {
-          if (c.id === 'year')  { STATE.year  = ''; $('f-year').value  = ''; }
-          if (c.id === 'month') { STATE.month = ''; $('f-month').value = ''; }
-          if (c.id === 'point') { STATE.point = ''; $('f-point').value = ''; }
-          render();
-        };
-        el.appendChild(document.createTextNode(' '));
-        el.appendChild(x);
+  const addFiles = (files) => {
+    const incoming = Array.from(files || []).filter((f) => /\.csv$/i.test(f.name));
+    if (incoming.length === 0) {
+      setStatus("Envie arquivos .csv exportados do sismógrafo.", "error");
+      return;
+    }
+    const key = (f) => `${f.name}::${f.size}`;
+    const seen = new Set(selected.map(key));
+    for (const f of incoming) {
+      if (!seen.has(key(f))) {
+        selected.push(f);
+        seen.add(key(f));
       }
-      wrap.appendChild(el);
+    }
+    setStatus("");
+    renderList();
+  };
+
+  const clearGeneratedResults = () => {
+    resultsSection.hidden = true;
+    revokeLastUrls();
+  };
+
+  // ---- Interações ----
+
+  pickBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fileInput.click();
+    }
+  });
+  fileInput.addEventListener("change", () => {
+    clearGeneratedResults();
+    addFiles(fileInput.files);
+    fileInput.value = "";
+  });
+
+  ["dragenter", "dragover"].forEach((ev) =>
+    dropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropzone.classList.add("is-drag");
+    })
+  );
+  ["dragleave", "drop"].forEach((ev) =>
+    dropzone.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("is-drag");
+    })
+  );
+  dropzone.addEventListener("drop", (e) => {
+    const dt = e.dataTransfer;
+    if (dt && dt.files) {
+      clearGeneratedResults();
+      addFiles(dt.files);
+    }
+  });
+
+  listEl.addEventListener("click", (e) => {
+    const btn = e.target.closest(".file-item__remove");
+    if (!btn) return;
+    const idx = Number(btn.dataset.idx);
+    selected.splice(idx, 1);
+    renderList();
+  });
+
+  clearBtn.addEventListener("click", () => {
+    selected = [];
+    renderList();
+    clearGeneratedResults();
+    setStatus("");
+  });
+
+  const revokeLastUrls = () => {
+    for (const u of lastArtifactUrls) URL.revokeObjectURL(u);
+    lastArtifactUrls = [];
+  };
+
+  // ---- Pipeline ----
+
+  const readFileText = (file) =>
+    new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error(`Falha ao ler ${file.name}`));
+      r.readAsText(file, "utf-8");
     });
-  }
 
-  // -------- Render --------
-  function render() {
-    var filtered = applyFilters(STATE.all);
-    $('event-count').textContent = filtered.length + ' eventos carregados' + (filtered.length !== STATE.all.length ? ' (' + STATE.all.length + ' totais)' : '');
-    $('updated').textContent = 'Atualizado em ' + new Date().toLocaleString('pt-BR');
+  const loadExample = async () => {
+    const exampleConfig = window.SISMO_CONFIG?.examples || {};
+    const paths = Array.isArray(exampleConfig.files) ? exampleConfig.files : [];
+    if (paths.length === 0) throw new Error("Nenhum arquivo de exemplo foi configurado.");
 
-    // Contexto no header: primeiro registro dá o cliente
-    var ctx = (filtered[0] && (filtered[0].company || filtered[0].client)) || '';
-    $('ctx-client').textContent = ctx.toUpperCase();
+    const files = await Promise.all(paths.map(async (path) => {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) throw new Error(`Não foi possível carregar o exemplo (${response.status}).`);
+      const blob = await response.blob();
+      const name = String(path).split("/").pop() || "exemplo.IDFW.CSV";
+      return new File([blob], name, { type: "text/csv" });
+    }));
 
-    updateChips();
-    updateKPIs(filtered);
-    SismoCharts.renderAll(filtered, STATE.curve);
-  }
+    selected = files;
+    clearGeneratedResults();
+    renderList();
+    setStatus("Exemplo carregado. Clique em Gerar relatório para continuar.", "ok");
+  };
 
-  // -------- Wire up --------
-  function bind() {
-    $('f-year').addEventListener('change',  function (e) { STATE.year  = e.target.value; render(); });
-    $('f-month').addEventListener('change', function (e) { STATE.month = e.target.value; render(); });
-    $('f-point').addEventListener('change', function (e) { STATE.point = e.target.value; render(); });
-    $('f-crit').addEventListener('change',  function (e) { STATE.curve = e.target.value; render(); });
-    $('btn-clear').addEventListener('click', function () {
-      STATE.year = ''; STATE.month = ''; STATE.point = '';
-      $('f-year').value = ''; $('f-month').value = ''; $('f-point').value = '';
-      render();
-    });
-    $('f-file').addEventListener('change', function (e) {
-      if (!e.target.files || !e.target.files.length) return;
-      $('event-count').textContent = 'Lendo ' + e.target.files.length + ' arquivo(s)…';
-      loadFromFiles(e.target.files).then(function (recs) {
-        STATE.all = recs;
-        refreshFilterOptions();
-        render();
-      }).catch(function (err) {
+  if (exampleBtn) {
+    exampleBtn.textContent = window.SISMO_CONFIG?.examples?.label || "Carregar exemplo";
+    exampleBtn.addEventListener("click", async () => {
+      exampleBtn.disabled = true;
+      setStatus("Carregando arquivos de exemplo…");
+      try {
+        await loadExample();
+      } catch (err) {
         console.error(err);
-        $('event-count').textContent = 'Falha ao ler CSVs: ' + err.message;
-      });
+        setStatus(`Erro: ${err.message}`, "error");
+      } finally {
+        exampleBtn.disabled = false;
+      }
     });
   }
 
-  function boot() {
-    bind();
-    loadDemo().then(function (recs) {
-      STATE.all = recs || [];
-      refreshFilterOptions();
-      render();
-    }).catch(function () {
-      // Sem demo — mostra estado vazio
-      STATE.all = [];
-      refreshFilterOptions();
-      render();
-      $('event-count').textContent = 'Sem dados. Use "Carregar CSVs…" para começar.';
-    });
-  }
+  const outputName = (template, ctx) =>
+    template.replace(/\{(\w+)\}/g, (_, k) => ctx[k] ?? "");
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
-  } else {
-    boot();
-  }
+  const buildOutputContext = (records, config) => {
+    // A pasta canônica do Python usa event_date; se ausente, cai para a data corrente.
+    const firstDate = records[0]?.event_date;
+    const now = new Date();
+    const pad = (n, w = 2) => String(n).padStart(w, "0");
+    const datePart = firstDate
+      ? String(firstDate).replace(/-/g, "")
+      : `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    return {
+      date: datePart,
+      time: `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`,
+      file_prefix: config.output?.file_prefix || "ENAEX_NSR",
+      folder_prefix: config.output?.folder_prefix || "monitoramento_sismografico",
+    };
+  };
+
+  const pdfPageToPngBlob = async (pdfBytes, dpi = 300) => {
+    // pdf.js foi carregado como <script type="module">; a lib exporta window.pdfjsLib
+    // em builds legacy, mas o build .mjs recente expõe global.pdfjsLib via ESM injection.
+    // Fazemos import dinâmico para funcionar em ambos os cenários.
+    let pdfjs = window.pdfjsLib;
+    if (!pdfjs) {
+      pdfjs = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs");
+    }
+    if (!pdfjs.GlobalWorkerOptions.workerSrc) {
+      pdfjs.GlobalWorkerOptions.workerSrc =
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+    }
+    const doc = await pdfjs.getDocument({ data: pdfBytes }).promise;
+    const page = await doc.getPage(1);
+    const scale = dpi / 72; // pdf.js usa unidades de 72 DPI por padrão.
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    // A4 at 300 DPI is fractional in PDF points.  Width is rounded up and
+    // height to the nearest pixel to retain the reference 2481x3508 raster
+    // dimensions without adding an extra row to the PNG.
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext("2d");
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  };
+
+  const runPipeline = async () => {
+    if (selected.length === 0) return;
+
+    const cfg = window.SISMO_CONFIG;
+    const clientName = String(clientInput?.value || "").trim();
+    if (!clientName) {
+      clientInput?.focus();
+      throw new Error("Informe a unidade de serviço antes de gerar o relatório.");
+    }
+    // O valor digitado substitui o padrão apenas nesta execução; a configuração
+    // permanece com US MINERAÇÃO VALE-VERDE para a próxima abertura do site.
+    cfg.project.client_override = clientName;
+    const target = Number(String(vibrationTargetInput?.value || "").trim().replace(",", "."));
+    if (!Number.isFinite(target) || target < 0) {
+      vibrationTargetInput?.focus();
+      throw new Error("Informe um target de vibração válido, maior ou igual a zero.");
+    }
+    cfg.limits.vibration_status_mm_s = target;
+    cfg.report = cfg.report || {};
+    cfg.report.show_vibration_index = showVibrationIndexInput?.checked !== false;
+    setStatus(`Processando ${selected.length} sismograma(s)…`);
+
+    // 1) Parse.
+    const rawRecords = [];
+    for (const file of selected) {
+      const text = await readFileText(file);
+      rawRecords.push(window.SismoParser.parseSismoCsv(file.name, text));
+    }
+    // 2) Compliance.
+    window.SismoValidation.validateRecords(rawRecords, cfg);
+    const orderedRecords = window.SismoValidation.orderRecords(rawRecords, cfg);
+    const records = window.SismoCompliance.evaluateRecords(orderedRecords, cfg);
+    const summary = window.SismoCompliance.campaignSummary(records, cfg);
+
+    // 3) Charts em canvas.
+    setStatus("Gerando gráficos…");
+    const pressureCanvas = window.SismoCharts.makePressureChart(records, cfg);
+    const vibrationCanvas = window.SismoCharts.makeVibrationChart(records, cfg);
+
+    // 4) PDF.
+    setStatus("Montando PDF…");
+    const pdfBytes = await window.SismoReport.buildPdfReport({
+      records,
+      summary,
+      config: cfg,
+      chartCanvases: { pressure: pressureCanvas, vibration: vibrationCanvas },
+      logoUrl: cfg.branding?.logo_path || "assets/openblast.png",
+    });
+
+    // 5) PDF → PNG (300 DPI).
+    // ATENÇÃO: pdf.js transfere/detacha o ArrayBuffer subjacente ao ler o PDF.
+    // Se passarmos `pdfBytes` direto para o ZIP/blob abaixo, o conteúdo vem vazio.
+    // Copiamos os bytes antes de entregar ao pdf.js para preservar o original.
+    setStatus("Renderizando imagem do relatório…");
+    const pdfBytesForPng = pdfBytes.slice();
+    const pngBlob = await pdfPageToPngBlob(pdfBytesForPng, 300);
+
+    // 6) Nota WhatsApp.
+    const noteText = window.SismoWhatsapp.buildWhatsappNote(records, summary, cfg);
+    const noteBlob = new Blob([noteText], { type: "text/plain;charset=utf-8" });
+
+    // 7) Nomes canônicos.
+    const ctx = buildOutputContext(records, cfg);
+    const nameTxt = outputName(cfg.artifacts.whatsapp_note, ctx);
+    const namePdf = outputName(cfg.artifacts.report_pdf, ctx);
+    const namePng = outputName(cfg.artifacts.report_png, ctx);
+
+    const pdfBlob = new Blob([pdfBytes], { type: "application/pdf" });
+    const runId = `${ctx.date}_${ctx.time}`;
+
+    // 8) ZIP.
+    setStatus("Empacotando ZIP…");
+    const zip = new JSZip();
+    zip.file(nameTxt, noteBlob);
+    zip.file(namePdf, pdfBlob);
+    zip.file(namePng, pngBlob);
+    const zipBlob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+    const zipName = `${ctx.file_prefix}-${ctx.date}_report.zip`;
+
+    return {
+      run_id: runId,
+      artifacts: {
+        whatsapp: { name: nameTxt, blob: noteBlob },
+        pdf: { name: namePdf, blob: pdfBlob },
+        png: { name: namePng, blob: pngBlob },
+      },
+      zip: { name: zipName, blob: zipBlob },
+    };
+  };
+
+  const renderResults = (result) => {
+    revokeLastUrls();
+    resultsGrid.innerHTML = "";
+
+    const specs = [
+      {
+        key: "whatsapp",
+        number: "01",
+        title: "Nota para WhatsApp",
+        description: "Resumo pronto para encaminhar.",
+        category: "TXT · WhatsApp",
+        previewLabel: "Ver texto",
+      },
+      {
+        key: "pdf",
+        number: "02",
+        title: "Relatório onepage",
+        description: "Uma página com resumo, gráficos e pontos.",
+        category: "PDF · Relatório",
+        previewLabel: "Abrir PDF",
+      },
+      {
+        key: "png",
+        number: "03",
+        title: "Imagem do relatório",
+        description: "Imagem A4 completa, pronta para anexo.",
+        category: "PNG · Imagem",
+        previewLabel: "Ver imagem",
+      },
+    ];
+
+    for (const spec of specs) {
+      const art = result.artifacts[spec.key];
+      const url = URL.createObjectURL(art.blob);
+      lastArtifactUrls.push(url);
+      const card = document.createElement("article");
+      card.className = "result-card";
+      card.innerHTML = `
+        <div class="result-card__head">
+          <span class="result-card__number">${spec.number}</span>
+          <span class="result-card__status"><span class="result-card__status-dot"></span>PRONTO</span>
+        </div>
+        <h3>${escapeHtml(spec.title)}</h3>
+        <p>${escapeHtml(spec.description)}</p>
+        <p class="result-card__filename">${escapeHtml(art.name)} · ${formatBytes(art.blob.size)}</p>
+        <div class="result-card__footer">
+          <span class="result-card__category">${escapeHtml(spec.category)}</span>
+          <span>
+            <a class="tool-link tool-link--ghost" href="${url}" target="_blank" rel="noopener">${spec.previewLabel}</a>
+            &nbsp;·&nbsp;
+            <a class="tool-link" href="${url}" download="${escapeHtml(art.name)}">Baixar</a>
+          </span>
+        </div>
+      `;
+      resultsGrid.appendChild(card);
+    }
+
+    const zipUrl = URL.createObjectURL(result.zip.blob);
+    lastArtifactUrls.push(zipUrl);
+    zipLink.href = zipUrl;
+    zipLink.setAttribute("download", result.zip.name);
+    zipMeta.textContent = `run ${result.run_id} · ${formatBytes(result.zip.blob.size)}`;
+
+    resultsSection.hidden = false;
+    resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  generateBtn.addEventListener("click", async () => {
+    if (selected.length === 0) return;
+    generateBtn.disabled = true;
+    if (exampleBtn) exampleBtn.disabled = true;
+    generateBtn.classList.add("is-loading");
+    setStatus("");
+    try {
+      const result = await runPipeline();
+      renderResults(result);
+      setStatus("Relatório gerado com sucesso.", "ok");
+    } catch (err) {
+      console.error(err);
+      setStatus(`Erro: ${err.message}`, "error");
+    } finally {
+      generateBtn.disabled = selected.length === 0;
+      if (exampleBtn) exampleBtn.disabled = false;
+      generateBtn.classList.remove("is-loading");
+    }
+  });
 })();

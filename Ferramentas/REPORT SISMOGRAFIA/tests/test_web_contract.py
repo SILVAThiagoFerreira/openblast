@@ -30,3 +30,15 @@ def test_web_ui_exposes_the_example_loader_and_pipeline_hook():
     assert "const loadExample" in app
     assert "SISMO_CONFIG?.examples" in app
     assert "Exemplo carregado" in app
+
+
+def test_web_normative_status_mirrors_python_contract():
+    compliance_js = (ROOT / "pages" / "js" / "compliance.js").read_text(encoding="utf-8")
+    whatsapp_js = (ROOT / "pages" / "js" / "whatsapp.js").read_text(encoding="utf-8")
+    report_js = (ROOT / "pages" / "js" / "report.js").read_text(encoding="utf-8")
+
+    for token in ("nbr_exceedances", "missing_criteria", "nbr_exceedance_points", "missing_evaluation_points", "formatExceedance"):
+        assert token in compliance_js
+    assert "Verificar pontos acima dos limites da" in whatsapp_js
+    assert "conformityText" in report_js
+    assert "pointReasonText" in report_js

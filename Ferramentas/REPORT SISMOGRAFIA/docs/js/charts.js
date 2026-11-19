@@ -1,557 +1,760 @@
-/* Renderização de todos os gráficos com Chart.js.
- * Paleta discreta: fundo branco, cinza tinta #38424B, acento vermelho #E20613.
- * Nada de gradientes, glow ou animações teatrais.
- */
-(function () {
-  'use strict';
-
-  var INK      = '#38424B';
-  var INK_MUTE = '#8a9199';
-  var LINE     = '#e6e7ea';
-  var RED      = '#E20613';
-  var BLUE     = '#4a6ea8';
-  var VIOLET   = '#6b57a8';
-
-  // Estado dos gráficos por id de canvas — permite destruir/recriar sem vazamento.
-  var CHARTS = {};
-
-  function destroy(id) {
-    if (CHARTS[id]) { CHARTS[id].destroy(); delete CHARTS[id]; }
-  }
-
-  function mount(id, config) {
-    destroy(id);
-    var el = document.getElementById(id);
-    if (!el) return;
-    CHARTS[id] = new Chart(el.getContext('2d'), config);
-  }
-
-  Chart.defaults.font.family = getComputedStyle(document.body).getPropertyValue('font-family') || 'sans-serif';
-  Chart.defaults.font.size = 11;
-  Chart.defaults.color = INK;
-  Chart.defaults.borderColor = LINE;
-  Chart.defaults.animation = false;
-  Chart.defaults.responsive = true;
-  Chart.defaults.maintainAspectRatio = false;
-
-  var TOOLTIP = {
-    backgroundColor: 'rgba(56, 66, 75, 0.95)',
-    titleColor: '#fff',
-    bodyColor: '#fff',
-    borderColor: 'transparent',
-    padding: 8,
-    displayColors: false,
-    titleFont: { weight: '600', size: 11 },
-    bodyFont: { size: 11 }
+// Port de src/charts.py em Canvas 2D. A proporção do raster web acompanha
+// charts.figure_width/figure_height do contrato compartilhado; a largura web
+// permanece configurável em charts.web_figure_width para preservar a escala
+// tipográfica e a nitidez do card no PDF.
+(() => {
+  // Paleta do relatório (mesmos valores de config.json > branding.palette).
+  const COLORS = {
+    dark: "#3D4148",
+    red: "#B5121B",
+    green: "#67C70A",
+    gray: "#8A8F96",
+    guide: "#C4C7CB",
   };
 
-  // --------- Utilidades ---------
-  function sampleCurve(curve, xs) {
-    return xs.map(function (x) { return { x: x, y: SismoCompliance.interpolateLimit(x, curve) }; });
-  }
-  function logTicksHz() {
-    return [1, 2, 5, 10, 20, 50, 100, 200, 250];
-  }
+  const DPI = 220;
+  const DEFAULT_FIGURE_WIDTH_IN = 9.0;
+const DEFAULT_FIGURE_HEIGHT_IN = 4.8;
+  const DEFAULT_WEB_FIGURE_WIDTH_IN = 6.5;
 
-  // --------- 1. Velocidade × Frequência ---------
-  function velocityFrequency(records, curveKey) {
-    var xsLog = [];
-    for (var x = 1; x <= 250; x *= 1.06) xsLog.push(x);
-    xsLog.push(250);
-
-    var criterion = SismoCompliance.CURVES[curveKey];
-    var criterionLine = sampleCurve(criterion, xsLog);
-
-    var eventPoints = records.map(function (r) {
-      var d = SismoCompliance.dominantAxis(r);
-      if (!d || d.ppv == null || d.freq == null) return null;
-      return { x: d.freq, y: d.ppv };
-    }).filter(Boolean);
-
-    mount('ch-vxf', {
-      type: 'scatter',
-      data: {
-        datasets: [
-          {
-            label: 'NBR 9653:2018 (critério)',
-            type: 'line',
-            data: sampleCurve(SismoCompliance.CURVES['nbr9653'], xsLog),
-            borderColor: RED, borderWidth: 2, pointRadius: 0, tension: 0
-          },
-          {
-            label: 'DIN 4150-3 · Linha 2 (residencial)',
-            type: 'line',
-            data: sampleCurve(SismoCompliance.CURVES['din4150-2'], xsLog),
-            borderColor: '#4c8f3b', borderWidth: 1.2, borderDash: [5,4], pointRadius: 0
-          },
-          {
-            label: 'DIN 4150-3 · Linha 3 (sensível)',
-            type: 'line',
-            data: sampleCurve(SismoCompliance.CURVES['din4150-3'], xsLog),
-            borderColor: BLUE, borderWidth: 1.2, borderDash: [5,4], pointRadius: 0
-          },
-          {
-            label: 'USBM RI 8507 (modern homes)',
-            type: 'line',
-            data: sampleCurve(SismoCompliance.CURVES['usbm'], xsLog),
-            borderColor: '#7d8fb3', borderWidth: 1.2, borderDash: [2,3], pointRadius: 0
-          },
-          {
-            label: 'Eventos',
-            data: eventPoints,
-            backgroundColor: 'rgba(56, 66, 75, 0.55)',
-            borderColor: 'rgba(56, 66, 75, 0.7)',
-            pointRadius: 2.5, pointHoverRadius: 4
-          }
-        ]
-      },
-      options: {
-        scales: {
-          x: {
-            type: 'logarithmic', min: 1, max: 250,
-            title: { display: true, text: 'Frequência dominante (Hz)', color: INK_MUTE },
-            grid: { color: LINE }, border: { color: LINE },
-            ticks: {
-              color: INK_MUTE,
-              callback: function (v) { return logTicksHz().indexOf(v) >= 0 ? v : ''; }
-            }
-          },
-          y: {
-            type: 'logarithmic', min: 0.5, max: 100,
-            title: { display: true, text: 'Velocidade resultante — PPV (mm/s)', color: INK_MUTE },
-            grid: { color: LINE }, border: { color: LINE },
-            ticks: {
-              color: INK_MUTE,
-              callback: function (v) { return [1,2,5,10,20,50,100].indexOf(v) >= 0 ? v : ''; }
-            }
-          }
-        },
-        plugins: {
-          legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2, usePointStyle: false } },
-          tooltip: Object.assign({}, TOOLTIP, {
-            callbacks: {
-              label: function (c) {
-                if (c.dataset.label === 'Eventos') {
-                  return c.parsed.y.toFixed(2) + ' mm/s @ ' + c.parsed.x.toFixed(1) + ' Hz';
-                }
-                return c.dataset.label + ': ' + c.parsed.y.toFixed(1) + ' mm/s @ ' + c.parsed.x.toFixed(1) + ' Hz';
-              }
-            }
-          })
-        }
-      }
-    });
-  }
-
-  // --------- 2. PPV por evento (temporal) ---------
-  function ppvByEvent(records, curveKey) {
-    var sorted = records.slice().filter(function (r) { return r.event_iso; })
-      .sort(function (a, b) { return a.event_iso.localeCompare(b.event_iso); });
-    var pts = sorted.map(function (r) {
-      var e = SismoCompliance.evaluate(r, curveKey);
-      if (e.ppv_ref == null) return null;
-      return {
-        x: r.event_iso, y: e.ppv_ref,
-        conforme: e.conforme, point: r.point_name
-      };
-    }).filter(Boolean);
-
-    mount('ch-ppv', {
-      type: 'scatter',
-      data: {
-        datasets: [{
-          label: 'PPV por evento (cor = conformidade)',
-          data: pts,
-          parsing: false,
-          pointRadius: 2.5,
-          pointBackgroundColor: pts.map(function (p) { return p.conforme === false ? RED : 'rgba(56, 66, 75, 0.55)'; }),
-          pointBorderColor:    pts.map(function (p) { return p.conforme === false ? RED : 'rgba(56, 66, 75, 0.7)';  })
-        }]
-      },
-      options: {
-        parsing: false,
-        scales: {
-          x: {
-            type: 'time',
-            time: { unit: pickTimeUnit(sorted) },
-            grid: { color: LINE }, border: { color: LINE }, ticks: { color: INK_MUTE }
-          },
-          y: {
-            beginAtZero: true, title: { display: true, text: 'PPV (mm/s)', color: INK_MUTE },
-            grid: { color: LINE }, border: { color: LINE }, ticks: { color: INK_MUTE }
-          }
-        },
-        plugins: {
-          legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } },
-          tooltip: Object.assign({}, TOOLTIP, {
-            callbacks: {
-              label: function (c) {
-                var p = c.raw;
-                return [ p.point, p.y.toFixed(3) + ' mm/s', p.conforme === false ? '× acima do critério' : '✓ dentro do critério' ];
-              },
-              title: function (items) { return new Date(items[0].raw.x).toLocaleDateString('pt-BR'); }
-            }
-          })
-        }
-      }
-    });
-  }
-
-  // --------- 3. Airblast por evento ---------
-  function airblastByEvent(records) {
-    var sorted = records.slice().filter(function (r) { return r.event_iso && r.pspl_db != null; })
-      .sort(function (a, b) { return a.event_iso.localeCompare(b.event_iso); });
-    var pts = sorted.map(function (r) {
-      return { x: r.event_iso, y: r.pspl_db, point: r.point_name, ok: r.pspl_db <= 134 };
-    });
-
-    mount('ch-air', {
-      type: 'scatter',
-      data: {
-        datasets: [
-          {
-            label: '134 dBL — limite NBR 9653', type: 'line',
-            data: linePairs(sorted, 134),
-            borderColor: RED, borderWidth: 1.4, borderDash: [4,3], pointRadius: 0, parsing: false
-          },
-          {
-            label: '133 dBL — USBM/OSMRE',      type: 'line',
-            data: linePairs(sorted, 133),
-            borderColor: BLUE, borderWidth: 1.0, borderDash: [3,3], pointRadius: 0, parsing: false
-          },
-          {
-            label: '129 dBL — sensível / incômodo', type: 'line',
-            data: linePairs(sorted, 129),
-            borderColor: '#7d8fb3', borderWidth: 1.0, borderDash: [2,3], pointRadius: 0, parsing: false
-          },
-          {
-            label: 'Airblast por evento',
-            data: pts,
-            parsing: false,
-            pointRadius: 2.5,
-            pointBackgroundColor: pts.map(function (p) { return p.ok ? 'rgba(56, 66, 75, 0.55)' : RED; }),
-            pointBorderColor:    pts.map(function (p) { return p.ok ? 'rgba(56, 66, 75, 0.7)'  : RED; })
-          }
-        ]
-      },
-      options: {
-        parsing: false,
-        scales: {
-          x: {
-            type: 'time', time: { unit: pickTimeUnit(sorted) },
-            grid: { color: LINE }, border: { color: LINE }, ticks: { color: INK_MUTE }
-          },
-          y: {
-            title: { display: true, text: 'Airblast — dBL pico (Linear)', color: INK_MUTE },
-            min: 40, suggestedMax: 145,
-            grid: { color: LINE }, border: { color: LINE }, ticks: { color: INK_MUTE }
-          }
-        },
-        plugins: {
-          legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } },
-          tooltip: Object.assign({}, TOOLTIP, {
-            callbacks: {
-              label: function (c) {
-                var p = c.raw;
-                if (typeof p.point === 'undefined') return c.dataset.label;
-                return [ p.point, 'Airblast: ' + p.y.toFixed(1) + ' dBL', p.ok ? '✓ abaixo do limite NBR' : '× acima do limite NBR' ];
-              },
-              title: function (items) {
-                var iso = items[0].raw.x;
-                return iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
-              }
-            }
-          })
-        }
-      }
-    });
-  }
-  function linePairs(sorted, y) {
-    if (!sorted.length) return [];
-    return [{ x: sorted[0].event_iso, y: y }, { x: sorted[sorted.length-1].event_iso, y: y }];
-  }
-  function pickTimeUnit(sorted) {
-    if (!sorted.length) return 'month';
-    var t0 = new Date(sorted[0].event_iso).getTime();
-    var t1 = new Date(sorted[sorted.length-1].event_iso).getTime();
-    var days = (t1 - t0) / (1000*60*60*24);
-    if (days > 365 * 2) return 'year';
-    if (days > 60) return 'month';
-    if (days > 5) return 'day';
-    return 'hour';
-  }
-
-  // --------- 4/5. Evolução mensal PPV / airblast ---------
-  function monthlyAvg(records, key) {
-    var by = {};
-    records.forEach(function (r) {
-      if (!r.event_iso || r[key] == null) return;
-      var ym = r.event_iso.slice(0, 7);
-      (by[ym] = by[ym] || []).push(r[key]);
-    });
-    var months = Object.keys(by).sort();
-    return months.map(function (m) {
-      var arr = by[m], sum = arr.reduce(function (s, v) { return s + v; }, 0);
-      return { x: m + '-01', y: sum / arr.length, max: Math.max.apply(null, arr) };
-    });
-  }
-  function ppvMonthly(records, curveKey) {
-    var sorted = records.slice().filter(function (r) { return r.event_iso; })
-      .sort(function (a,b) { return a.event_iso.localeCompare(b.event_iso); });
-    var withPpv = sorted.map(function (r) {
-      var d = SismoCompliance.dominantAxis(r);
-      return Object.assign({}, r, { _ppv: d ? d.ppv : r.pvs_mm_s });
-    });
-    var series = monthlyAvg(withPpv, '_ppv');
-
-    mount('ch-ppv-month', {
-      type: 'line',
-      data: {
-        datasets: [
-          { label: 'PPV médio (mm/s)', data: series.map(function (s) { return { x: s.x, y: s.y }; }),
-            borderColor: INK, backgroundColor: INK, borderWidth: 1.6, pointRadius: 2, tension: 0.2, parsing: false },
-          { label: 'PPV máx. (mm/s)',  data: series.map(function (s) { return { x: s.x, y: s.max }; }),
-            borderColor: RED, borderWidth: 1, borderDash: [3,3], pointRadius: 0, tension: 0, parsing: false }
-        ]
-      },
-      options: {
-        parsing: false,
-        scales: {
-          x: { type: 'time', time: { unit: 'month' }, grid: { color: LINE }, ticks: { color: INK_MUTE } },
-          y: { beginAtZero: true, title: { display: true, text: 'PPV (mm/s)', color: INK_MUTE }, grid: { color: LINE }, ticks: { color: INK_MUTE } }
-        },
-        plugins: {
-          legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } },
-          tooltip: TOOLTIP
-        }
-      }
-    });
-  }
-  function airMonthly(records) {
-    var sorted = records.slice().filter(function (r) { return r.event_iso && r.pspl_db != null; })
-      .sort(function (a,b) { return a.event_iso.localeCompare(b.event_iso); });
-    var series = monthlyAvg(sorted, 'pspl_db');
-    mount('ch-air-month', {
-      type: 'line',
-      data: {
-        datasets: [
-          { label: 'Airblast médio (dBL)', data: series.map(function (s) { return { x: s.x, y: s.y }; }),
-            borderColor: INK, borderWidth: 1.6, pointRadius: 2, tension: 0.2, parsing: false },
-          { label: 'Limite NBR 134 dBL', data: series.length ? [{ x: series[0].x, y: 134 }, { x: series[series.length-1].x, y: 134 }] : [],
-            borderColor: RED, borderWidth: 1, borderDash: [3,3], pointRadius: 0, parsing: false }
-        ]
-      },
-      options: {
-        parsing: false,
-        scales: {
-          x: { type: 'time', time: { unit: 'month' }, grid: { color: LINE }, ticks: { color: INK_MUTE } },
-          y: { title: { display: true, text: 'Airblast (dBL)', color: INK_MUTE }, min: 40, suggestedMax: 145, grid: { color: LINE }, ticks: { color: INK_MUTE } }
-        },
-        plugins: { legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } }, tooltip: TOOLTIP }
-      }
-    });
-  }
-
-  // --------- 6. PPV por ponto ---------
-  function ppvByPoint(records) {
-    var by = {};
-    records.forEach(function (r) {
-      var d = SismoCompliance.dominantAxis(r);
-      var v = d ? d.ppv : r.pvs_mm_s;
-      if (v == null) return;
-      (by[r.point_name] = by[r.point_name] || []).push(v);
-    });
-    var names = Object.keys(by);
-    var rows = names.map(function (n) {
-      var arr = by[n].slice().sort(function (a, b) { return a - b; });
-      return { name: n, max: arr[arr.length - 1], p95: percentile(arr, 0.95) };
-    }).sort(function (a, b) { return b.max - a.max; });
-
-    mount('ch-ppv-point', {
-      type: 'bar',
-      data: {
-        labels: rows.map(function (r) { return r.name; }),
-        datasets: [
-          { label: 'PPV máx. (mm/s)', data: rows.map(function (r) { return r.max; }), backgroundColor: RED, borderRadius: 1 },
-          { label: 'PPV p95 (mm/s)',  data: rows.map(function (r) { return r.p95; }), backgroundColor: INK, borderRadius: 1 }
-        ]
-      },
-      options: {
-        indexAxis: 'y',
-        scales: {
-          x: { beginAtZero: true, title: { display: true, text: 'PPV (mm/s)', color: INK_MUTE }, grid: { color: LINE }, ticks: { color: INK_MUTE } },
-          y: { grid: { display: false }, ticks: { color: INK, font: { size: 10 } } }
-        },
-        plugins: { legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } }, tooltip: TOOLTIP }
-      }
-    });
-  }
-  function percentile(sortedArr, q) {
-    if (!sortedArr.length) return 0;
-    var i = (sortedArr.length - 1) * q;
-    var lo = Math.floor(i), hi = Math.ceil(i);
-    if (lo === hi) return sortedArr[lo];
-    return sortedArr[lo] + (sortedArr[hi] - sortedArr[lo]) * (i - lo);
-  }
-
-  // --------- 7. Distribuição de frequências ---------
-  function freqDist(records, curveKey) {
-    var bins = [
-      { label: '< 4 Hz',  lo: 0,  hi: 4 },
-      { label: '4–15 Hz', lo: 4,  hi: 15 },
-      { label: '15–40 Hz',lo: 15, hi: 40 },
-      { label: '> 40 Hz', lo: 40, hi: Infinity }
-    ];
-    var ok = new Array(bins.length).fill(0);
-    var bad = new Array(bins.length).fill(0);
-    records.forEach(function (r) {
-      var e = SismoCompliance.evaluate(r, curveKey);
-      if (e.freq_ref == null) return;
-      for (var i = 0; i < bins.length; i++) {
-        if (e.freq_ref >= bins[i].lo && e.freq_ref < bins[i].hi) {
-          if (e.conforme === false) bad[i]++; else ok[i]++;
-          break;
-        }
-      }
-    });
-    mount('ch-freq-dist', {
-      type: 'bar',
-      data: {
-        labels: bins.map(function (b) { return b.label; }),
-        datasets: [
-          { label: 'Abaixo do limite', data: ok,  backgroundColor: INK, borderRadius: 1 },
-          { label: 'Acima do limite',  data: bad, backgroundColor: RED, borderRadius: 1 }
-        ]
-      },
-      options: {
-        scales: {
-          x: { grid: { display: false }, ticks: { color: INK_MUTE } },
-          y: { beginAtZero: true, title: { display: true, text: 'N° de eventos', color: INK_MUTE }, grid: { color: LINE }, ticks: { color: INK_MUTE } }
-        },
-        plugins: { legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } }, tooltip: TOOLTIP }
-      }
-    });
-  }
-
-  // --------- 8. Distância escalada × PPV ---------
-  function scaledDistance(records) {
-    var pts = records.map(function (r) {
-      var d = SismoCompliance.dominantAxis(r);
-      var y = d ? d.ppv : r.pvs_mm_s;
-      var x = r.scaled_distance;
-      if (!x || !y || x <= 0 || y <= 0) return null;
-      return { x: x, y: y, point: r.point_name };
-    }).filter(Boolean);
-
-    // Ajuste v = a * DE^b via mínimos quadrados em log-log.
-    var fit = fitPowerLaw(pts);
-    var line = [];
-    if (fit) {
-      for (var lx = Math.log10(Math.max(0.5, fit.xMin)); lx <= Math.log10(fit.xMax); lx += 0.05) {
-        var x = Math.pow(10, lx);
-        line.push({ x: x, y: fit.a * Math.pow(x, fit.b) });
-      }
+  const canvasDimensions = (config = {}) => {
+    const chartCfg = config.charts || {};
+    const figureWidthIn = Number(chartCfg.figure_width ?? DEFAULT_FIGURE_WIDTH_IN);
+    const figureHeightIn = Number(chartCfg.figure_height ?? DEFAULT_FIGURE_HEIGHT_IN);
+    const webFigureWidthIn = Number(chartCfg.web_figure_width ?? DEFAULT_WEB_FIGURE_WIDTH_IN);
+    const dpi = Number(chartCfg.figure_dpi ?? DPI);
+    if (![figureWidthIn, figureHeightIn, webFigureWidthIn, dpi].every(Number.isFinite) ||
+        [figureWidthIn, figureHeightIn, webFigureWidthIn, dpi].some((value) => value <= 0)) {
+      throw new Error("Configuração inválida: dimensões do gráfico devem ser positivas.");
     }
-    var sub = document.getElementById('sub-de');
-    if (sub && fit) {
-      sub.textContent = 'DE = R / √Q (m/√kg) · ' + pts.length + ' eventos · ajuste: v = ' + fit.a.toFixed(2) + '·DE^' + fit.b.toFixed(2) + ' (R² = ' + fit.r2.toFixed(2) + ')';
-    } else if (sub) {
-      sub.textContent = 'DE = R / √Q (m/√kg) · sem eventos suficientes para ajuste';
+    return {
+      width: Math.round(webFigureWidthIn * dpi),
+      height: Math.round(webFigureWidthIn * (figureHeightIn / figureWidthIn) * dpi),
+    };
+  };
+
+  const DEFAULT_CANVAS = canvasDimensions({
+    charts: {
+      figure_width: DEFAULT_FIGURE_WIDTH_IN,
+      figure_height: DEFAULT_FIGURE_HEIGHT_IN,
+      web_figure_width: DEFAULT_WEB_FIGURE_WIDTH_IN,
+      figure_dpi: DPI,
+    },
+  });
+
+  // Layout dos "axes" dentro da figura (fração da figura). Compactamos as margens
+  // porque a área útil ficou menor.
+  const AX_MARGIN = {
+    left: 0.09,
+    right: 0.965, // legenda fica abaixo do gráfico
+    top: 0.96,
+    bottom: 0.18,
+  };
+
+  // ------- helpers gerais -------
+
+  const safeName = (name) => {
+    let s = String(name).replace("COMUNIDADE DE ", "Com. ");
+    // Python str.title() capitaliza cada palavra; imitamos com regex de word-boundary Unicode.
+    s = s
+      .toLocaleLowerCase("pt-BR")
+      .replace(/([\p{L}\p{N}]+)/gu, (w) => w[0].toLocaleUpperCase("pt-BR") + w.slice(1));
+    return s;
+  };
+
+  // Pixel-space: origem no topo-esquerda, y cresce pra baixo (Canvas 2D).
+  // Vamos manter uma classe leve de axes com transformação data→pixel.
+  class Axes {
+    constructor(ctx, box, xLim, yLim) {
+      this.ctx = ctx;
+      // box = { x, y, w, h } em pixels do canvas
+      this.box = box;
+      this.xLim = xLim; // [xMin, xMax]
+      this.yLim = yLim; // [yMin, yMax]
     }
-
-    mount('ch-de', {
-      type: 'scatter',
-      data: {
-        datasets: [
-          { label: 'Eventos', data: pts, parsing: false,
-            backgroundColor: 'rgba(56, 66, 75, 0.55)', borderColor: 'rgba(56, 66, 75, 0.7)', pointRadius: 2.5 },
-          fit ? { label: 'Regressão v = a·DE^b', type: 'line', data: line, parsing: false,
-            borderColor: RED, borderWidth: 1.4, pointRadius: 0 } : null
-        ].filter(Boolean)
-      },
-      options: {
-        parsing: false,
-        scales: {
-          x: { type: 'logarithmic', title: { display: true, text: 'Distância escalada DE (m/√kg)', color: INK_MUTE }, grid: { color: LINE }, ticks: { color: INK_MUTE } },
-          y: { type: 'logarithmic', title: { display: true, text: 'PPV (mm/s)', color: INK_MUTE }, grid: { color: LINE }, ticks: { color: INK_MUTE } }
-        },
-        plugins: { legend: { position: 'bottom', labels: { color: INK, boxWidth: 14, boxHeight: 2 } }, tooltip: TOOLTIP }
-      }
-    });
-  }
-  function fitPowerLaw(pts) {
-    if (pts.length < 3) return null;
-    var xs = [], ys = [], xMin = Infinity, xMax = -Infinity;
-    pts.forEach(function (p) {
-      xs.push(Math.log10(p.x));
-      ys.push(Math.log10(p.y));
-      if (p.x < xMin) xMin = p.x;
-      if (p.x > xMax) xMax = p.x;
-    });
-    var n = xs.length;
-    var sx = 0, sy = 0, sxx = 0, sxy = 0;
-    for (var i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i]*xs[i]; sxy += xs[i]*ys[i]; }
-    var b = (n * sxy - sx * sy) / (n * sxx - sx * sx);
-    var loga = (sy - b * sx) / n;
-    var a = Math.pow(10, loga);
-    // R²
-    var meanY = sy / n, ssTot = 0, ssRes = 0;
-    for (var j = 0; j < n; j++) {
-      var pred = loga + b * xs[j];
-      ssRes += (ys[j] - pred) * (ys[j] - pred);
-      ssTot += (ys[j] - meanY) * (ys[j] - meanY);
+    xToPx(x) {
+      const [x0, x1] = this.xLim;
+      return this.box.x + ((x - x0) / (x1 - x0)) * this.box.w;
     }
-    var r2 = ssTot > 0 ? 1 - ssRes / ssTot : 0;
-    return { a: a, b: b, r2: r2, xMin: xMin, xMax: xMax };
+    yToPx(y) {
+      const [y0, y1] = this.yLim;
+      // No matplotlib, y cresce para cima; convertemos.
+      return this.box.y + this.box.h - ((y - y0) / (y1 - y0)) * this.box.h;
+    }
   }
 
-  // --------- 9. Séries por eixo ---------
-  function axisSeries(records) {
-    var sorted = records.slice().filter(function (r) { return r.event_iso; })
-      .sort(function (a, b) { return a.event_iso.localeCompare(b.event_iso); });
+  const fillText = (ctx, text, x, y, opts = {}) => {
+    ctx.save();
+    ctx.fillStyle = opts.color || COLORS.dark;
+    const size = opts.size || 12;
+    const weight = opts.bold ? "600" : "400";
+    ctx.font = `${weight} ${size}px "IBM Plex Sans", "Segoe UI", Arial, sans-serif`;
+    ctx.textAlign = opts.align || "left";
+    ctx.textBaseline = opts.baseline || "alphabetic";
+    if (opts.rotate) {
+      ctx.translate(x, y);
+      ctx.rotate(opts.rotate);
+      ctx.fillText(text, 0, 0);
+    } else {
+      ctx.fillText(text, x, y);
+    }
+    ctx.restore();
+  };
 
-    function mk(id, valueKey, color, label) {
-      var data = sorted.map(function (r) {
-        return r[valueKey] == null ? null : { x: r.event_iso, y: r[valueKey] };
-      }).filter(Boolean);
-      mount(id, {
-        type: 'line',
-        data: { datasets: [{
-          label: label, data: data, parsing: false,
-          borderColor: color, backgroundColor: color + '22',
-          borderWidth: 1.2, pointRadius: 0, fill: true, tension: 0.2
-        }] },
-        options: {
-          parsing: false,
-          scales: {
-            x: { type: 'time', time: { unit: pickTimeUnit(sorted) }, grid: { color: LINE }, ticks: { color: INK_MUTE, maxRotation: 0 } },
-            y: { beginAtZero: true, grid: { color: LINE }, ticks: { color: INK_MUTE } }
-          },
-          plugins: { legend: { display: false }, tooltip: TOOLTIP }
-        }
+  const measureText = (ctx, text, size, bold = false) => {
+    ctx.save();
+    const weight = bold ? "600" : "400";
+    ctx.font = `${weight} ${size}px "IBM Plex Sans", "Segoe UI", Arial, sans-serif`;
+    const m = ctx.measureText(text);
+    const w = m.width;
+    const h = (m.actualBoundingBoxAscent || size * 0.8) + (m.actualBoundingBoxDescent || size * 0.2);
+    ctx.restore();
+    return { w, h };
+  };
+
+  const drawGrid = (ax, opts = {}) => {
+    const { ctx, box, xLim, yLim } = ax;
+    const xTicks = opts.xTicks || niceTicks(xLim[0], xLim[1], 8);
+    const yTicks = opts.yTicks || niceTicks(yLim[0], yLim[1], 8);
+
+    // Sem grade e sem moldura: apenas uma linha de base fina.
+    ctx.save();
+    ctx.strokeStyle = COLORS.gray;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(box.x, box.y + box.h);
+    ctx.lineTo(box.x + box.w, box.y + box.h);
+    ctx.stroke();
+    ctx.restore();
+
+    for (const x of (opts.hideXLabels ? [] : xTicks)) {
+      const px = ax.xToPx(x);
+      fillText(ctx, formatTickNumber(x), px, box.y + box.h + 22, {
+        size: 23,
+        color: COLORS.dark,
+        align: "center",
       });
     }
+    for (const y of yTicks) {
+      const py = ax.yToPx(y);
+      fillText(ctx, formatTickNumber(y), box.x - 10, py + 5, {
+        size: 23,
+        color: COLORS.dark,
+        align: "right",
+      });
+    }
+  };
 
-    mk('ch-ax-vL', 'long_ppv_mm_s', BLUE,   'Long PPV (mm/s)');
-    mk('ch-ax-fL', 'long_freq_hz',  BLUE,   'Long freq (Hz)');
-    mk('ch-ax-vV', 'vert_ppv_mm_s', RED,    'Vert PPV (mm/s)');
-    mk('ch-ax-fV', 'vert_freq_hz',  RED,    'Vert freq (Hz)');
-    mk('ch-ax-vT', 'tran_ppv_mm_s', VIOLET, 'Tran PPV (mm/s)');
-    mk('ch-ax-fT', 'tran_freq_hz',  VIOLET, 'Tran freq (Hz)');
-  }
+  // Sem grade menor no estilo do relatório.
+  const drawMinorGrid = () => {};
+
+  const niceTicks = (min, max, target = 8) => {
+    if (min === max) return [min];
+    const span = max - min;
+    const rough = span / target;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const norm = rough / mag;
+    let step;
+    if (norm < 1.5) step = 1 * mag;
+    else if (norm < 3) step = 2 * mag;
+    else if (norm < 7) step = 5 * mag;
+    else step = 10 * mag;
+    const start = Math.ceil(min / step) * step;
+    const ticks = [];
+    for (let t = start; t <= max + step * 0.0001; t += step) {
+      ticks.push(Number(t.toFixed(10)));
+    }
+    return ticks;
+  };
+
+  const formatTickNumber = (n) => {
+    if (Math.abs(n) >= 1000) return String(Math.round(n));
+    if (Number.isInteger(n)) return String(n);
+    // Locale pt-BR: separador decimal por vírgula.
+    return n
+      .toFixed(Math.max(0, 2 - Math.floor(Math.log10(Math.max(Math.abs(n), 1e-9)))))
+      .replace(/0+$/, "")
+      .replace(/\.$/, "")
+      .replace(".", ",");
+  };
+
+  const drawAxisLabels = (ctx, box, xLabel, yLabel) => {
+    fillText(ctx, xLabel, box.x + box.w / 2, box.y + box.h + 60, {
+      size: 27,
+      color: COLORS.dark,
+      align: "center",
+    });
+    fillText(ctx, yLabel, box.x - 55, box.y + box.h / 2, {
+      size: 27,
+      color: COLORS.dark,
+      align: "center",
+      rotate: -Math.PI / 2,
+    });
+  };
+
+  const drawScatter = (ax, xs, ys, marker, color, size = 32) => {
+    const { ctx } = ax;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    const r = Math.sqrt(size) * 1.6;
+    for (let i = 0; i < xs.length; i++) {
+      const px = ax.xToPx(xs[i]);
+      const py = ax.yToPx(ys[i]);
+      ctx.beginPath();
+      if (marker === "s") {
+        ctx.rect(px - r, py - r, 2 * r, 2 * r);
+      } else if (marker === "D") {
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r, py);
+        ctx.lineTo(px, py + r);
+        ctx.lineTo(px - r, py);
+        ctx.closePath();
+      } else if (marker === "^") {
+        ctx.moveTo(px, py - r);
+        ctx.lineTo(px + r, py + r);
+        ctx.lineTo(px - r, py + r);
+        ctx.closePath();
+      } else {
+        ctx.arc(px, py, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const drawLimitLine = (ax, y, label) => {
+    const { ctx, box } = ax;
+    const py = ax.yToPx(y);
+    ctx.save();
+    ctx.strokeStyle = COLORS.dark;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(box.x, py);
+    ctx.lineTo(box.x + box.w, py);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawCurve = (ax, pts, color, lineWidth = 3.5) => {
+    const { ctx } = ax;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      const px = ax.xToPx(x);
+      const py = ax.yToPx(y);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawGuideLine = (ax, x0, y0, x1, y1) => {
+    const { ctx } = ax;
+    ctx.save();
+    ctx.strokeStyle = COLORS.guide;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 6]);
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.moveTo(ax.xToPx(x0), ax.yToPx(y0));
+    ctx.lineTo(ax.xToPx(x1), ax.yToPx(y1));
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // ------- anotações de pontos (colisão-aware) -------
+
+  const annotationCandidates = (x, xmid) => {
+    if (x <= xmid) {
+      return [
+        [14, 14, "left", "bottom"],
+        [14, -18, "left", "top"],
+        [-14, 14, "right", "bottom"],
+        [-14, -18, "right", "top"],
+        [24, 20, "left", "bottom"],
+        [24, -24, "left", "top"],
+        [-24, 20, "right", "bottom"],
+        [-24, -24, "right", "top"],
+      ];
+    }
+    return [
+      [-14, 14, "right", "bottom"],
+      [-14, -18, "right", "top"],
+      [14, 14, "left", "bottom"],
+      [14, -18, "left", "top"],
+      [-24, 20, "right", "bottom"],
+      [-24, -24, "right", "top"],
+      [24, 20, "left", "bottom"],
+      [24, -24, "left", "top"],
+    ];
+  };
+
+  const buildBbox = (ax, x, y, text, fontsize, dxPt, dyPt, ha, va) => {
+    // matplotlib usa offset em pontos (1 pt = DPI/72 px). O y positivo em matplotlib
+    // é para cima, então na tela do canvas invertemos o sinal do dy.
+    const pxPerPt = DPI / 72;
+    const anchorX = ax.xToPx(x) + dxPt * pxPerPt;
+    const anchorY = ax.yToPx(y) - dyPt * pxPerPt;
+    const { w, h } = measureText(ax.ctx, text.split("\n").reduce((a, b) => (b.length > a.length ? b : a)), fontsize);
+    const lines = text.split("\n");
+    const boxH = lines.length * fontsize * 1.18 + 8;
+    const boxW = w + 8;
+    let x0;
+    if (ha === "center") x0 = anchorX - boxW / 2;
+    else if (ha === "right") x0 = anchorX - boxW;
+    else x0 = anchorX;
+    let y0;
+    if (va === "center") y0 = anchorY - boxH / 2;
+    else if (va === "top") y0 = anchorY - boxH;
+    else y0 = anchorY - boxH; // "bottom" no matplotlib = a baseline mais alta, texto acima
+    return { x0, y0, x1: x0 + boxW, y1: y0 + boxH };
+  };
+
+  const rectOverlap = (a, b) => {
+    const x0 = Math.max(a.x0, b.x0);
+    const y0 = Math.max(a.y0, b.y0);
+    const x1 = Math.min(a.x1, b.x1);
+    const y1 = Math.min(a.y1, b.y1);
+    if (x1 <= x0 || y1 <= y0) return 0;
+    return (x1 - x0) * (y1 - y0);
+  };
+
+  const pickAnnotation = (ax, x, y, text, used, fontsize) => {
+    const xmid = (ax.xLim[0] + ax.xLim[1]) / 2;
+    const cands = annotationCandidates(x, xmid);
+    const axesBox = { x0: ax.box.x, y0: ax.box.y, x1: ax.box.x + ax.box.w, y1: ax.box.y + ax.box.h };
+    let best = null;
+    let bestScore = Infinity;
+    for (const [dx, dy, ha, va] of cands) {
+      const bbox = buildBbox(ax, x, y, text, fontsize, dx, dy, ha, va);
+      let overlap = 0;
+      for (const u of used) overlap += rectOverlap(bbox, u);
+      let outside = 0;
+      if (bbox.x0 < axesBox.x0 - 4) outside += (axesBox.x0 - 4 - bbox.x0) * 4;
+      if (bbox.y0 < axesBox.y0 - 4) outside += (axesBox.y0 - 4 - bbox.y0) * 4;
+      if (bbox.x1 > axesBox.x1 + 4) outside += (bbox.x1 - axesBox.x1 - 4) * 4;
+      if (bbox.y1 > axesBox.y1 + 4) outside += (bbox.y1 - axesBox.y1 - 4) * 4;
+      const score = overlap + outside;
+      if (score < bestScore) {
+        bestScore = score;
+        best = { dx, dy, ha, va, bbox };
+      }
+      if (score === 0) break;
+    }
+    return best;
+  };
+
+  const annotatePoints = (ax, items, fontsize) => {
+    const used = [];
+    const pxPerPt = DPI / 72;
+    for (const item of items) {
+      const { x, y, text } = item;
+      if (x == null || y == null || !text) continue;
+      const pick = pickAnnotation(ax, x, y, text, used, fontsize);
+      if (!pick) continue;
+      used.push(pick.bbox);
+      const { dx, dy, ha, va, bbox } = pick;
+      const anchorX = ax.xToPx(x) + dx * pxPerPt;
+      const anchorY = ax.yToPx(y) - dy * pxPerPt;
+
+      // Texto direto no ponto, sem caixa nem seta.
+      const { ctx } = ax;
+      // Texto (multiline centralizado).
+      const lines = text.split("\n");
+      const lineH = fontsize * 1.18;
+      let ty = bbox.y0 + 4 + fontsize; // baseline da primeira linha
+      const tx = (bbox.x0 + bbox.x1) / 2;
+      for (const line of lines) {
+        fillText(ctx, line, tx, ty, {
+          size: fontsize,
+          color: COLORS.dark,
+          align: "center",
+        });
+        ty += lineH;
+      }
+    }
+  };
+
+  const roundRect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  // Legenda horizontal centralizada abaixo do gráfico.
+  const drawLegend = (ctx, entries, centerX, y) => {
+    const size = 22;
+    const gap = 24;
+    const iconW = 30;
+    ctx.save();
+    ctx.font = `400 ${size}px "IBM Plex Sans", "Segoe UI", Arial, sans-serif`;
+    const widths = entries.map((e) => iconW + 8 + ctx.measureText(e.label).width);
+    const total = widths.reduce((acc, w) => acc + w, 0) + gap * (entries.length - 1);
+    let x = centerX - total / 2;
+    entries.forEach(({ label, color, marker, isLine }, idx) => {
+      const cy = y - size / 2 + 2;
+      const cx = x + iconW / 2;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      if (isLine) {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x + iconW, cy);
+        ctx.stroke();
+      } else if (marker === "s") {
+        ctx.fillRect(cx - 5, cy - 5, 10, 10);
+      } else if (marker === "D") {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 6);
+        ctx.lineTo(cx + 6, cy);
+        ctx.lineTo(cx, cy + 6);
+        ctx.lineTo(cx - 6, cy);
+        ctx.closePath();
+        ctx.fill();
+      } else if (marker === "^") {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 6);
+        ctx.lineTo(cx + 6, cy + 6);
+        ctx.lineTo(cx - 6, cy + 6);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      fillText(ctx, label, x + iconW + 8, y, { size, color: COLORS.dark });
+      x += widths[idx] + gap;
+    });
+    ctx.restore();
+  };
+
+  // ------- chart 1: pressão sonora -------
+
+  const makePressureChart = (records, config) => {
+    const chartCfg = config.charts || {};
+    const limits = config.limits || {};
+    const limit = Number(limits.sound_pressure_db ?? 134);
+    const { width: canvasW, height: canvasH } = canvasDimensions(config);
+
+    const canvas = createCanvas(canvasW, canvasH);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasW, canvasH);
+
+    const filtered = records.filter(
+      (r) => r.gps_distance_m != null && r.pspl_db != null
+    );
+    const xs = filtered.map((r) => r.gps_distance_m);
+    const ys = filtered.map((r) => r.pspl_db);
+    const maxX = xs.length ? Math.max(...xs) : 1000;
+    const xMax = Math.max(maxX * 1.25, 2000);
+    const yMax = Number(chartCfg.pressure_y_max ?? 160);
+    const xMin = Number(chartCfg.pressure_x_min ?? 0);
+    const yMin = Number(chartCfg.pressure_y_min ?? 0);
+
+    const box = {
+      x: canvasW * AX_MARGIN.left,
+      y: canvasH * (1 - AX_MARGIN.top),
+      w: canvasW * (AX_MARGIN.right - AX_MARGIN.left),
+      h: canvasH * (AX_MARGIN.top - AX_MARGIN.bottom),
+    };
+    const ax = new Axes(ctx, box, [xMin, xMax], [yMin, yMax]);
+    drawGrid(ax);
+    drawAxisLabels(ctx, box, "Distância (m)", "Pressão Acústica (dB)");
+    drawLimitLine(ax, limit);
+    drawScatter(ax, xs, ys, "o", COLORS.red, 40);
+
+    // Anotações
+    const sorted = [...filtered].sort(
+      (a, b) => (a.gps_distance_m ?? 0) - (b.gps_distance_m ?? 0)
+    );
+    const items = sorted.map((r) => ({
+      x: r.gps_distance_m,
+      y: r.pspl_db,
+      text: `${safeName(r.point_name || "Ponto")}\n${r.pspl_db.toFixed(1).replace(".", ",")}`,
+    }));
+    annotatePoints(ax, items, 23);
+
+    drawLegend(
+      ctx,
+      [
+        { label: `Limite de ${limit} dB`, color: COLORS.dark, isLine: true },
+        { label: "Pressão sonora (dB)", color: COLORS.red, marker: "o" },
+      ],
+      box.x + box.w / 2,
+      box.y + box.h + 112
+    );
+
+    return canvas;
+  };
+
+  // ------- chart 2: vibração NBR 9653 -------
+
+  const curvePointsForXmax = (curve, xmax) => {
+    const pts = [...curve]
+      .map(([x, y]) => [Number(x), Number(y)])
+      .sort((a, b) => a[0] - b[0]);
+    const selected = pts.filter(([x]) => x <= xmax);
+    if (
+      selected.length === 0 ||
+      selected[selected.length - 1][0] < xmax
+    ) {
+      selected.push([xmax, window.SismoCompliance.interpolateLimit(xmax, curve)]);
+    }
+    return selected;
+  };
+
+  const makeVibrationChart = (records, config) => {
+    const chartCfg = config.charts || {};
+    const limits = config.limits || {};
+    const curve = limits.nbr9653_curve || [
+      [0, 15], [4, 15], [15, 20], [40, 50], [1000, 50],
+    ];
+    const yTickStep = Number(chartCfg.vibration_y_tick_step ?? 0.2);
+    const useBrokenY = chartCfg.vibration_use_broken_y !== false;
+    const focusYMax = Number(chartCfg.vibration_y_focus_max ?? 1.0);
+
+    const axesDefs = [
+      { label: "Transversal", ppvKey: "tran_ppv_mm_s", freqKey: "tran_freq_hz", marker: "s", color: COLORS.red },
+      { label: "Longitudinal", ppvKey: "long_ppv_mm_s", freqKey: "long_freq_hz", marker: "D", color: COLORS.dark },
+      { label: "Vertical", ppvKey: "vert_ppv_mm_s", freqKey: "vert_freq_hz", marker: "^", color: COLORS.gray },
+    ];
+
+    const freqs = [];
+    const ppvs = [];
+    for (const r of records) {
+      for (const a of axesDefs) {
+        if (r[a.freqKey] != null && r[a.ppvKey] != null) {
+          freqs.push(r[a.freqKey]);
+          ppvs.push(r[a.ppvKey]);
+        }
+      }
+    }
+    const maxFreq = freqs.length ? Math.max(...freqs) : 60;
+    const maxPpv = ppvs.length ? Math.max(...ppvs) : 1;
+    const xMax = Math.max(
+      Number(chartCfg.vibration_x_max_minimum ?? 60),
+      maxFreq * 1.35
+    );
+    const yMax = Math.max(
+      Number(chartCfg.vibration_y_max_minimum ?? 60),
+      maxPpv * 1.35
+    );
+
+    const curvePts = curvePointsForXmax(curve, xMax);
+    const curveYs = curvePts.map((p) => p[1]);
+    const curveYMin = curveYs.length ? Math.min(...curveYs) : 15;
+    const curveYMax = curveYs.length ? Math.max(...curveYs) : 50;
+    const shouldBreakY = useBrokenY && maxPpv < curveYMin * 0.25;
+    const { width: canvasW, height: canvasH } = canvasDimensions(config);
+
+    const canvas = createCanvas(canvasW, canvasH);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvasW, canvasH);
+    const xMin = Number(chartCfg.vibration_x_min ?? 0);
+    const yMinFocus = Number(chartCfg.vibration_y_min ?? 0);
+
+    const outerLeft = canvasW * AX_MARGIN.left;
+    const outerRight = canvasW * AX_MARGIN.right;
+    const outerTop = canvasH * (1 - AX_MARGIN.top);
+    const outerBottom = canvasH * (1 - AX_MARGIN.bottom);
+    const outerW = outerRight - outerLeft;
+    const outerH = outerBottom - outerTop;
+
+    let axTop = null;
+    let axBottom;
+    if (shouldBreakY) {
+      const gap = 12;
+      const topRatio = 1.0 / (1.0 + 1.25);
+      const topH = outerH * topRatio - gap / 2;
+      const bottomH = outerH * (1 - topRatio) - gap / 2;
+      const yFocusMax = Math.max(focusYMax, maxPpv * 1.35, yTickStep * 5);
+      axTop = new Axes(
+        ctx,
+        { x: outerLeft, y: outerTop, w: outerW, h: topH },
+        [xMin, xMax],
+        [Math.max(0, curveYMin - 2), curveYMax + 5]
+      );
+      axBottom = new Axes(
+        ctx,
+        { x: outerLeft, y: outerTop + topH + gap, w: outerW, h: bottomH },
+        [xMin, xMax],
+        [yMinFocus, yFocusMax]
+      );
+    } else {
+      axBottom = new Axes(
+        ctx,
+        { x: outerLeft, y: outerTop, w: outerW, h: outerH },
+        [xMin, xMax],
+        [yMinFocus, yMax]
+      );
+    }
+
+    // Grid + curva NBR no top.
+    if (axTop) {
+      drawGrid(axTop, { yTicks: niceTicks(axTop.yLim[0], axTop.yLim[1], 4), hideXLabels: true });
+      drawCurve(axTop, curvePts, COLORS.dark, 3.5);
+      // Guias vermelhas dos pontos internos da curva no top.
+      for (const [x, y] of curvePts.slice(1, -1)) {
+        if (x <= xMax && y >= axTop.yLim[0] && y <= axTop.yLim[1]) {
+          // linha vertical do eixo até o ponto
+          drawGuideLine(axTop, x, axTop.yLim[0], x, y);
+          // linha horizontal do eixo Y até o ponto
+          drawGuideLine(axTop, xMin, y, x, y);
+        }
+      }
+      // Marca da quebra: dois traços diagonais na borda inferior do axTop.
+      const d = 12;
+      const y = axTop.box.y + axTop.box.h;
+      ctx.save();
+      ctx.strokeStyle = COLORS.dark;
+      ctx.lineWidth = 2;
+      for (const cx of [axTop.box.x, axTop.box.x + axTop.box.w]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - d, y - d);
+        ctx.lineTo(cx + d, y + d);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Grid + pontos de scatter no axBottom.
+    drawGrid(axBottom);
+    if (yTickStep > 0) {
+      drawMinorGrid(axBottom, yTickStep);
+    }
+
+    // Guias vermelhas da curva NBR também no axBottom.
+    if (axTop) {
+      for (const [x, y] of curvePts.slice(1, -1)) {
+        if (x <= xMax && y >= axTop.yLim[0] && y <= axTop.yLim[1]) {
+          // vertical do axBottom pega toda a altura visível.
+          drawGuideLine(axBottom, x, axBottom.yLim[0], x, axBottom.yLim[1]);
+        }
+      }
+      // A marca de quebra também no axBottom (topo).
+      const d = 12;
+      const y = axBottom.box.y;
+      ctx.save();
+      ctx.strokeStyle = COLORS.dark;
+      ctx.lineWidth = 2;
+      for (const cx of [axBottom.box.x, axBottom.box.x + axBottom.box.w]) {
+        ctx.beginPath();
+        ctx.moveTo(cx - d, y - d);
+        ctx.lineTo(cx + d, y + d);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // Sem quebra: desenha a curva NBR direto no axBottom.
+      drawCurve(axBottom, curvePts, COLORS.dark, 3.5);
+      for (const [x, y] of curvePts.slice(1, -1)) {
+        if (x <= xMax && y <= axBottom.yLim[1]) {
+          drawGuideLine(axBottom, x, axBottom.yLim[0], x, y);
+          drawGuideLine(axBottom, xMin, y, x, y);
+        }
+      }
+    }
+
+    for (const a of axesDefs) {
+      const xs = [];
+      const ys = [];
+      for (const r of records) {
+        if (r[a.freqKey] != null && r[a.ppvKey] != null) {
+          xs.push(r[a.freqKey]);
+          ys.push(r[a.ppvKey]);
+        }
+      }
+      drawScatter(axBottom, xs, ys, a.marker, a.color, 40);
+    }
+
+    // Anotações (só o maior eixo por ponto, no axBottom).
+    const sortedRecords = [...records].sort((a, b) => {
+      const fa = a.evaluation?.ppv_max_freq_hz;
+      const fb = b.evaluation?.ppv_max_freq_hz;
+      const ka = [fa == null ? 0 : 1, fa ?? 0];
+      const kb = [fb == null ? 0 : 1, fb ?? 0];
+      if (ka[0] !== kb[0]) return ka[0] - kb[0];
+      return ka[1] - kb[1];
+    });
+    const items = [];
+    for (const r of sortedRecords) {
+      const ev = r.evaluation || {};
+      const f = ev.ppv_max_freq_hz;
+      const p = ev.ppv_max_mm_s;
+      if (f == null || p == null) continue;
+      items.push({ x: f, y: p, text: safeName(r.point_name || "Ponto") });
+    }
+    annotatePoints(axBottom, items, 23);
+
+    // Labels dos eixos (só no axBottom).
+    drawAxisLabels(ctx, axBottom.box, "Frequência (Hz)", "PPV (mm/s)");
+
+    // Legenda combinada.
+    const legendEntries = [
+      { label: "Limite ABNT", color: COLORS.dark, isLine: true },
+      ...axesDefs.map((a) => ({ label: `${a.label} (mm/s)`, color: a.color, marker: a.marker })),
+    ];
+    drawLegend(
+      ctx,
+      legendEntries,
+      outerLeft + outerW / 2,
+      axBottom.box.y + axBottom.box.h + 112
+    );
+
+    return canvas;
+  };
+
+  const createCanvas = (w, h) => {
+    // No browser usamos OffscreenCanvas se disponível, senão canvas normal.
+    if (typeof OffscreenCanvas !== "undefined") {
+      try { return new OffscreenCanvas(w, h); } catch (_) { /* fallthrough */ }
+    }
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    return c;
+  };
+
+  const canvasToBlob = (canvas) => new Promise((resolve) => {
+    if (typeof canvas.convertToBlob === "function") {
+      canvas.convertToBlob({ type: "image/png" }).then(resolve);
+    } else {
+      canvas.toBlob(resolve, "image/png");
+    }
+  });
+
+  const canvasToPngBytes = async (canvas) => {
+    const blob = await canvasToBlob(canvas);
+    return new Uint8Array(await blob.arrayBuffer());
+  };
+
+  const canvasToDataURL = (canvas) => {
+    if (canvas.toDataURL) return canvas.toDataURL("image/png");
+    return null; // OffscreenCanvas não tem toDataURL — use bytes.
+  };
 
   window.SismoCharts = {
-    renderAll: function (records, curveKey) {
-      velocityFrequency(records, curveKey);
-      ppvByEvent(records, curveKey);
-      airblastByEvent(records);
-      ppvMonthly(records, curveKey);
-      airMonthly(records);
-      ppvByPoint(records);
-      freqDist(records, curveKey);
-      scaledDistance(records);
-      axisSeries(records);
-    },
-    destroyAll: function () { Object.keys(CHARTS).forEach(destroy); }
+    makePressureChart,
+    makeVibrationChart,
+    canvasToPngBytes,
+    canvasToDataURL,
+    CANVAS_W: DEFAULT_CANVAS.width,
+    CANVAS_H: DEFAULT_CANVAS.height,
+    canvasDimensions,
   };
 })();

@@ -1,52 +1,133 @@
-# Sismografia — site OpenBlast (GitHub Pages)
+# Report Sismográfico — Versão GitHub Pages
 
-Site estático que roda 100% no navegador: lê CSVs de sismógrafos (Micromate ISEE) direto no cliente e monta o dashboard técnico de vibração e sobrepressão do desmonte segundo NBR 9653:2018.
+Frontend estático (HTML + CSS + JS) que reproduz o pipeline Python
+`REPORT SISMOGRAFIA` **inteiramente no navegador do usuário**. Nada é enviado
+para servidor: os CSVs são lidos localmente, os gráficos são renderizados em
+`<canvas>`, o PDF é montado com [pdf-lib], convertido em PNG via [pdf.js] e
+empacotado em ZIP com [JSZip].
 
-O pipeline Python original (`main.py` + `src/`) continua funcionando na pasta pai — este `docs/` é apenas a versão web.
+Aceita um ou mais CSVs `.IDFW.CSV` do pipeline Python e devolve os três
+artefatos com nomes idênticos ao original, além de um ZIP:
 
-## Como rodar localmente
+- `ENAEX_NSR-<YYYYMMDD>_nota_whatsapp.txt`
+- `ENAEX_NSR-<YYYYMMDD>.pdf`
+- `ENAEX_NSR-<YYYYMMDD>.png`
+- `ENAEX_NSR-<YYYYMMDD>_report.zip`
 
-Qualquer servidor estático serve. Exemplos a partir desta pasta:
+Antes da geração, o usuário informa a unidade de serviço no campo
+**Unidade de serviço**. O valor inicial é `US MINERAÇÃO VALE-VERDE` e o texto
+preenchido é aplicado ao cabeçalho e ao escopo do relatório somente naquela
+execução.
+
+Para uma demonstração rápida, o botão **Carregar exemplo** preenche a lista com
+três CSVs pequenos e sanitizados publicados em `assets/examples/`. Depois do
+carregamento, o usuário ainda clica em **Gerar relatório**; o exemplo percorre
+exatamente o mesmo parser, validação, avaliação e exportação dos arquivos locais.
+
+## Paleta ENAEX
+
+A identidade do relatório é centralizada em `js/config.js`, no objeto
+`branding.palette` (mesmos valores de `config.json`): fundo branco, vermelho
+Enaex `#B5121B` apenas no título, grafite `#3D4148` para textos e séries,
+cinza `#8A8F96` para eixos e rótulos de seção e rosa `#E3B5B8` para as guias da
+curva. O relatório não usa cartões, molduras nem sombras: os blocos são
+separados por fios finos, e a conformidade aparece como texto colorido.
+
+O formulário também permite informar o target executivo de vibração em mm/s
+(inicialmente `0,8`) e escolher se a linha “Índices de vibração” será exibida
+no relatório. O target continua sendo aplicado à avaliação do limite executivo
+e à nota para WhatsApp; a caixa de seleção controla apenas a visibilidade da
+linha no PDF.
+
+Para até três pontos, PDF e PNG formam uma única página A4 com “Resumo da
+Campanha Realizada”, escopo, conclusão, os dois gráficos normativos e os
+cartões dos pontos. Os gráficos usam cards de 174 pt e 16 pt de distância até
+“Pontos Monitorados”; os status ficam em badges semânticos claros com ícone
+compacto, e os cabeçalhos de seção usam regra fina com acento vermelho.
+Campanhas com datas de evento
+misturadas ou campos essenciais inválidos são rejeitadas antes da geração.
+Qualificadores instrumentais `<` e `>` são preservados nos valores exibidos.
+
+## Testar localmente
 
 ```bash
-python -m http.server 8080
-# ou
-npx serve .
+cd pages
+python -m http.server 5058
+# abrir http://127.0.0.1:5058/
 ```
 
-Abra `http://localhost:8080/`.
+Não precisa de Node, Flask, nada — só um servidor de arquivos estático (o
+navegador exige `http://` para carregar módulos e CDNs).
 
-## Como publicar no GitHub Pages
+## Publicação atual no GitHub Pages
 
-1. Suba o repositório para o GitHub.
-2. Em **Settings → Pages**, escolha **Source: GitHub Actions**.
-3. O workflow `.github/workflows/pages.yml` já está preparado — ele copia esta pasta para a raiz do site e faz o deploy a cada push em `main` que toque `docs/`.
-4. Alternativa manual: em **Settings → Pages** escolha **Deploy from branch → main → /docs**. Nesse caso o path precisa ser `Ferramentas/REPORT SISMOGRAFIA/docs`, o que o Pages não suporta direto — prefira o workflow.
+O gerador está publicado em
+<https://silvathiagoferreira.github.io/report-sismografia/> no repositório
+`SILVAThiagoFerreira/report-sismografia`. A configuração atual do Pages usa a
+branch `main` na pasta `/docs`. Portanto, `pages/` é a fonte de trabalho local;
+antes do push, seu conteúdo deve ser sincronizado com `docs/`.
 
-## Fluxo de uso
-
-- Por padrão o site carrega uma campanha demo (`data/demo/*.CSV`).
-- Botão **Carregar CSVs…** substitui a campanha atual por CSVs escolhidos pelo usuário (tudo processado localmente; nada é enviado a servidor).
-- Filtros de ano / mês / ponto / critério NBR reprocessam os gráficos instantaneamente.
+Não publique CSVs de operação, logs ou pastas `output/`: o gerador processa os
+arquivos escolhidos somente em memória no navegador. A única exceção versionada
+são os três fixtures demonstrativos em `assets/examples/`, que não contêm
+dados operacionais.
 
 ## Estrutura
 
 ```
-docs/
-├── index.html         # layout
-├── styles.css         # paleta OpenBlast (branco / #38424B / #E20613)
-├── assets/
-│   └── openblast-logo.png
-├── data/demo/         # CSVs de exemplo + manifest.json
+pages/
+├── index.html         — layout, referência para as libs CDN e módulos JS
+├── styles.css         — mesmo tema do hub OpenBlast (paleta Enaex)
+├── assets/            — logos usados na UI e embutidos no PDF
+│   ├── enaex_logo_horizontal.png
+│   ├── openblast.png
+│   └── examples/         — três fixtures IDFW sanitizados para demonstração
 └── js/
-    ├── parser.js      # equivalente ao src/parser.py
-    ├── compliance.js  # curvas NBR / DIN / USBM e avaliação
-    ├── charts.js      # todos os gráficos (Chart.js)
-    └── app.js         # controller (filtros, KPIs, orquestração)
+    ├── config.js      — limites, prefixos, textos (equivalente a config.json)
+    ├── parser.js      — port de src/parser.py
+    ├── compliance.js  — port de src/compliance.py (curva NBR 9653)
+    ├── whatsapp.js    — port de src/whatsapp.py
+    ├── charts.js      — port de src/charts.py em Canvas 2D
+    ├── report.js      — port de src/report.py em pdf-lib
+    ├── validation.js  — validação e ordenação dos registros
+    └── app.js         — orquestrador da UI: drop → pipeline → download
 ```
 
-## Trocar a campanha demo
+## Dependências externas
 
-1. Copie os CSVs desejados para `docs/data/demo/`.
-2. Edite `docs/data/demo/manifest.json` listando exatamente os nomes dos arquivos.
-3. Commit + push. O workflow republica o site.
+Todas via CDN, versões pinadas em `index.html`:
+
+- [pdf-lib 1.17.1](https://pdf-lib.js.org/) — montagem do PDF
+- [pdf.js 4.10.38](https://mozilla.github.io/pdf.js/) — PDF → PNG
+- [JSZip 3.10.1](https://stuk.github.io/jszip/) — ZIP dos 3 arquivos
+
+## Paridade com o pipeline Python
+
+Testado com os três CSVs de referência do projeto:
+
+- **Nota WhatsApp**: byte-a-byte idêntica ao artefato de referência, incluindo
+  as quebras de linha Windows (`\r\n`).
+- **Compliance NBR 9653**: interpolação da curva com o mesmo algoritmo.
+- **Layout do PDF**: a primeira página concentra resumo, gráficos e pontos
+  monitorados para campanhas de até três pontos. O pdf-lib usa a mesma origem
+  A4 do reportlab (canto inferior esquerdo, 1 pt = 1/72").
+- **Gráficos**: canvas 1430×763, mesma paleta e curva NBR com quebra de eixo Y
+  quando aplicável. A proporção é derivada de `figure_width`/`figure_height`
+  em `js/config.js`; a área dos eixos preserva a composição A4 da referência.
+
+Para editar limites, textos institucionais ou paleta, edite
+`js/config.js` — os módulos leem `window.SISMO_CONFIG` no momento do run.
+
+## Sem backend, sem custo
+
+Toda a operação roda no dispositivo do usuário. Isso significa:
+
+- **Zero custo de hospedagem** (GitHub Pages é grátis).
+- **Nenhum arquivo sai do computador** — importante para dados operacionais
+  de barragens e comunidades.
+- **Funciona offline** depois do primeiro carregamento (as libs ficam no
+  cache do navegador).
+
+[pdf-lib]: https://pdf-lib.js.org/
+[pdf.js]: https://mozilla.github.io/pdf.js/
+[JSZip]: https://stuk.github.io/jszip/

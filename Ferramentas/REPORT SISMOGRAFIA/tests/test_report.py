@@ -69,3 +69,44 @@ def test_point_status_text_uses_original_badge_labels():
         "VERIFICAR",
         report.COLORS["red"],
     )
+
+
+def test_conformity_text_names_points_over_the_norm_and_missing_data():
+    summary = {
+        "all_conforme_abnt": False,
+        "nbr_exceedance_points": [{"point_name": "LAGOA", "exceedances": []}],
+        "missing_evaluation_points": ["TORROES"],
+    }
+    text = report._conformity_text(summary)
+
+    assert text == (
+        "Acima da ABNT NBR 9653:2018: LAGOA (ver cartões); Dado ausente para avaliação: TORROES"
+    )
+    assert report._conformity_text({"all_conforme_abnt": True}) == (
+        "Todos os pontos abaixo dos limites da ABNT NBR 9653:2018."
+    )
+
+
+def test_point_reason_and_exceeded_cells_come_from_normative_exceedances():
+    record = {
+        "point_name": "LAGOA",
+        "evaluation": {
+            "overall_conforme_abnt": False,
+            "nbr_exceedances": [
+                {"criterion": "ppv_nbr9653", "axis": "Long", "value": 25.0, "limit": 17.73, "freq_hz": 10.0},
+            ],
+        },
+    }
+
+    assert report._exceeded_fields(record) == {"long_ppv_mm_s"}
+    assert report._point_reason_text(record) == "Long 25,000 mm/s > 17,73 mm/s a 10,0 Hz"
+    assert report._point_reason_text({"evaluation": {"overall_conforme_abnt": None}}) == (
+        "Dado ausente para avaliação ABNT"
+    )
+
+
+def test_fit_text_truncates_long_values_to_the_available_width():
+    fitted = report._fit_text("X" * 400, 7, 100)
+
+    assert fitted.endswith("...")
+    assert report.stringWidth(fitted, "Helvetica", 7) <= 100

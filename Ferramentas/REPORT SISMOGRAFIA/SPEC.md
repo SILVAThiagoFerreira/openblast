@@ -10,8 +10,21 @@ Processar uma campanha sismográfica a partir de CSVs de sismógrafo, avaliar co
 - Os registros de uma execução devem compartilhar a mesma `event_date`.
 - A leitura baseia-se nos CSVs processados pelo parser do projeto.
 - O resumo executivo usa os dados consolidados dos registros válidos.
-- A conformidade de vibração usa a curva configurada em `limits.nbr9653_curve`.
-- O limite executivo de vibração usa `limits.vibration_status_mm_s`.
+- A conformidade de vibração usa a curva configurada em `limits.nbr9653_curve`,
+  aplicada à frequência de cada eixo (Tran, Vert, Long) do próprio registro.
+- A conformidade de pressão acústica usa `limits.sound_pressure_db`
+  (134 dB(L) pico, equivalente a 100 Pa, item 5.2 da NBR 9653:2018).
+- A conformidade geral com a ABNT NBR 9653:2018 é a combinação dos dois
+  critérios acima: qualquer critério falho torna o ponto “VERIFICAR”; critério
+  sem dado torna o ponto “DADO AUSENTE”. PPV presente sem a frequência do
+  eixo, ou PSPL ausente, é dado ausente e nunca conformidade implícita.
+- Todo ponto que ultrapassa um critério normativo deve aparecer
+  explicitamente, com critério, valor medido e limite (e frequência, para PPV),
+  em três lugares: nota WhatsApp, conclusão do PDF/PNG e cartão do ponto. O
+  status geral da nota e da conclusão é derivado da norma, nunca do índice
+  executivo.
+- O limite executivo de vibração usa `limits.vibration_status_mm_s`. Ele é um
+  índice operacional da campanha e não define conformidade com a NBR 9653.
 - O site permite alterar o target executivo de vibração por execução, com valor inicial de `0,8 mm/s`.
 - O site permite ocultar a linha “Índices de vibração” do relatório sem remover a avaliação dos dados.
 - O texto de WhatsApp deve usar apenas formatação compatível com WhatsApp.

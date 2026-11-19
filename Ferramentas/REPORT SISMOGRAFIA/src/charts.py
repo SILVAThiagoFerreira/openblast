@@ -17,7 +17,8 @@ COLORS = {
     "green": "#16A34A",
     "longitudinal": "#38424B",
     "vertical": "#16A34A",
-    "gray": "#667085",
+    "gray": "#8A8F96",
+    "guide": "#C4C7CB",
     "grid": "#B7BDC7",
     "grid_minor": "#D7DCE5",
     "box_edge": "#CBD5E1",
@@ -59,7 +60,8 @@ def _palette(config: Dict) -> Dict[str, str]:
         "red": palette.get("series_transversal", palette.get("enaex_red", COLORS["red"])),
         "longitudinal": palette.get("series_longitudinal", palette.get("enaex_gray", COLORS["longitudinal"])),
         "vertical": palette.get("series_vertical", COLORS["vertical"]),
-        "gray": palette.get("muted", COLORS["gray"]),
+        "gray": palette.get("axis_gray", COLORS["gray"]),
+        "guide": palette.get("guide", COLORS["guide"]),
         "green": palette.get("series_vertical", COLORS["green"]),
     }
 
@@ -223,6 +225,7 @@ def _annotate_points(ax, items: List[Dict], fontsize: float = 6.2, colors: Dict[
         point_disp = ax.transData.transform((x, y))
         bbox = _build_bbox(point_disp, text, fontsize, fig.dpi, dx_pt, dy_pt, ha, va)
         used_boxes.append(bbox)
+        # Rótulo direto no ponto, sem caixa nem seta: o texto já identifica o ponto.
         ax.annotate(
             text,
             (x, y),
@@ -231,11 +234,32 @@ def _annotate_points(ax, items: List[Dict], fontsize: float = 6.2, colors: Dict[
             ha=ha,
             va=va,
             fontsize=fontsize,
-            color=colors["gray"],
-            bbox=dict(boxstyle="round,pad=0.16", fc=colors["white"], ec=colors["box_edge"], lw=0.55),
-            arrowprops=dict(arrowstyle="-", color=colors["arrow"], lw=0.45, shrinkA=0, shrinkB=4),
+            color=colors["dark"],
+            linespacing=1.25,
             zorder=5,
         )
+
+
+def _style_clean_axes(ax, colors: Dict[str, str], keep_left: bool = False) -> None:
+    """Estilo do relatório: sem grade, sem moldura e com apenas uma linha de base fina."""
+    ax.grid(False)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_visible(keep_left)
+    ax.spines["bottom"].set_color(colors["gray"])
+    ax.spines["bottom"].set_linewidth(0.6)
+    if keep_left:
+        ax.spines["left"].set_color(colors["gray"])
+        ax.spines["left"].set_linewidth(0.6)
+    ax.tick_params(axis="both", length=0, colors=colors["gray"], pad=4)
+    ax.tick_params(axis="x", length=3, width=0.6)
+
+
+def _legend_below(ax, style: Dict, handles=None, labels=None, ncol: int = 3):
+    kwargs = dict(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=ncol, frameon=False, fontsize=style["legend"], handlelength=1.6, columnspacing=1.4)
+    if handles is not None:
+        return ax.legend(handles, labels, **kwargs)
+    return ax.legend(**kwargs)
 
 
 def make_pressure_chart(records: List[Dict], config: Dict, out_path: str | Path) -> Path:
@@ -253,9 +277,8 @@ def make_pressure_chart(records: List[Dict], config: Dict, out_path: str | Path)
     y_max = float(chart_cfg.get("pressure_y_max", 160.0))
 
     fig, ax = plt.subplots(figsize=style["figsize"], dpi=style["dpi"])
-    ax.set_title("Pressão Sonora em Eventos Sismográficos - ABNT NBR 9653:2018", fontsize=style["title"], pad=12)
-    ax.axhline(limit, color=colors["dark"], linewidth=1.8, label=f"Limite de {limit:g} dB")
-    ax.scatter(xs, ys, s=style["marker"], color=colors["red"], label="Pressão Sonora (dB)", zorder=3)
+    ax.axhline(limit, color=colors["dark"], linewidth=1.4, label=f"Limite de {limit:g} dB")
+    ax.scatter(xs, ys, s=style["marker"], color=colors["red"], label="Pressão sonora (dB)", zorder=3)
 
     label_items = []
     for idx, r in enumerate(sorted(records, key=lambda rec: (rec.get("gps_distance_m") is None, rec.get("gps_distance_m") or 0.0))):
@@ -272,11 +295,11 @@ def make_pressure_chart(records: List[Dict], config: Dict, out_path: str | Path)
 
     ax.set_xlim(float(chart_cfg.get("pressure_x_min", 0.0)), x_max)
     ax.set_ylim(float(chart_cfg.get("pressure_y_min", 0.0)), y_max)
-    ax.set_xlabel("Distância (m)", fontsize=style["axis"], labelpad=8)
-    ax.set_ylabel("Pressão Acústica (dB)", fontsize=style["axis"])
-    ax.grid(True, linewidth=0.35, color=colors["grid"], alpha=0.9)
+    ax.set_xlabel("Distância (m)", fontsize=style["axis"], labelpad=6, color=colors["gray"])
+    ax.set_ylabel("Pressão acústica (dB)", fontsize=style["axis"], labelpad=6, color=colors["gray"])
     ax.tick_params(axis="both", labelsize=style["tick"])
-    ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False, fontsize=style["legend"])
+    _style_clean_axes(ax, colors, keep_left=True)
+    _legend_below(ax, style, ncol=2)
     # O posicionamento precisa ocorrer depois do layout final: tight_layout altera
     # a caixa do eixo e pode invalidar a detecção de colisões entre rótulos.
     fig.tight_layout(pad=1.2)
@@ -341,28 +364,27 @@ def make_vibration_chart(records: List[Dict], config: Dict, out_path: str | Path
             dpi=style["dpi"],
             gridspec_kw={"height_ratios": [1.0, 1.25], "hspace": 0.08},
         )
-        ax_top.set_title("Vibração em Eventos Sismográficos - ABNT NBR 9653:2018", fontsize=style["title"], pad=12)
-        ax_top.plot([p[0] for p in curve_pts], [p[1] for p in curve_pts], color=colors["dark"], linewidth=1.8, label="Limite ABNT")
+        ax_top.plot([p[0] for p in curve_pts], [p[1] for p in curve_pts], color=colors["dark"], linewidth=1.4, label="Limite ABNT")
         ax_top.set_ylim(max(0.0, curve_y_min - 2.0), curve_y_max + 5.0)
         ax_top.set_xlim(float(chart_cfg.get("vibration_x_min", 0.0)), x_max)
-        ax_top.grid(True, linewidth=0.35, color=colors["grid"], alpha=0.9)
         ax_top.tick_params(axis="both", labelsize=style["tick"])
+        _style_clean_axes(ax_top, colors, keep_left=True)
         ax_top.spines["bottom"].set_visible(False)
         ax_top.tick_params(labelbottom=False)
 
-        # Guias visuais nos pontos principais da curva, preservando a leitura da NBR.
+        # Guias finos nos vértices da curva, preservando a leitura da NBR.
         top_y_min, top_y_max = ax_top.get_ylim()
         for x, y in curve_pts[1:-1]:
             if x <= x_max and top_y_min <= y <= top_y_max:
-                ax.axvline(x, color=colors["red"], linewidth=0.8, linestyle=(0, (5, 4)), alpha=0.85)
-                ax_top.axvline(x, ymin=0, ymax=(y - top_y_min) / (top_y_max - top_y_min), color=colors["red"], linewidth=0.8, linestyle=(0, (5, 4)), alpha=0.85)
-                ax_top.axhline(y, xmin=0, xmax=x / x_max, color=colors["red"], linewidth=0.8, linestyle=(0, (5, 4)), alpha=0.85)
+                ax.axvline(x, color=colors["guide"], linewidth=0.7, linestyle=(0, (3, 3)))
+                ax_top.axvline(x, ymin=0, ymax=(y - top_y_min) / (top_y_max - top_y_min), color=colors["guide"], linewidth=0.7, linestyle=(0, (3, 3)))
+                ax_top.axhline(y, xmin=0, xmax=x / x_max, color=colors["guide"], linewidth=0.7, linestyle=(0, (3, 3)))
 
         ax.set_ylim(float(chart_cfg.get("vibration_y_min", 0.0)), y_focus_max)
-        ax.spines["top"].set_visible(False)
+        _style_clean_axes(ax, colors, keep_left=True)
 
         d = 0.012
-        kwargs = dict(transform=ax_top.transAxes, color=colors["dark"], clip_on=False, linewidth=0.8)
+        kwargs = dict(transform=ax_top.transAxes, color=colors["gray"], clip_on=False, linewidth=0.6)
         ax_top.plot((-d, +d), (-d, +d), **kwargs)
         ax_top.plot((1 - d, 1 + d), (-d, +d), **kwargs)
         kwargs.update(transform=ax.transAxes)
@@ -370,15 +392,15 @@ def make_vibration_chart(records: List[Dict], config: Dict, out_path: str | Path
         ax.plot((1 - d, 1 + d), (1 - d, 1 + d), **kwargs)
     else:
         fig, ax = plt.subplots(figsize=style["figsize"], dpi=style["dpi"])
-        ax.set_title("Vibração em Eventos Sismográficos - ABNT NBR 9653:2018", fontsize=style["title"], pad=12)
-        ax.plot([p[0] for p in curve_pts], [p[1] for p in curve_pts], color=colors["dark"], linewidth=1.8, label="Limite ABNT")
+        ax.plot([p[0] for p in curve_pts], [p[1] for p in curve_pts], color=colors["dark"], linewidth=1.4, label="Limite ABNT")
 
-        # Guias visuais nos pontos principais da curva.
+        # Guias finos nos vértices da curva.
         for x, y in curve_pts[1:-1]:
             if x <= x_max and y <= y_max:
-                ax.axvline(x, ymin=0, ymax=y / y_max, color=colors["red"], linewidth=0.8, linestyle=(0, (5, 4)), alpha=0.85)
-                ax.axhline(y, xmin=0, xmax=x / x_max, color=colors["red"], linewidth=0.8, linestyle=(0, (5, 4)), alpha=0.85)
+                ax.axvline(x, ymin=0, ymax=y / y_max, color=colors["guide"], linewidth=0.7, linestyle=(0, (3, 3)))
+                ax.axhline(y, xmin=0, xmax=x / x_max, color=colors["guide"], linewidth=0.7, linestyle=(0, (3, 3)))
         ax.set_ylim(float(chart_cfg.get("vibration_y_min", 0.0)), y_max)
+        _style_clean_axes(ax, colors, keep_left=True)
 
     for label, ppv_key, freq_key, marker, color in axes:
         xs, ys = [], []
@@ -414,20 +436,16 @@ def make_vibration_chart(records: List[Dict], config: Dict, out_path: str | Path
             ax.yaxis.set_minor_locator(MultipleLocator(y_tick_step))
         if not should_break_y and y_max <= 5:
             ax.yaxis.set_major_locator(MultipleLocator(y_tick_step))
-    ax.set_xlabel("Frequência (Hz)", fontsize=style["axis"], labelpad=8)
-    ax.set_ylabel("PPV (mm/s)", fontsize=style["axis"])
-    ax.grid(True, linewidth=0.35, color=colors["grid"], alpha=0.9)
-    ax.grid(True, which="minor", axis="y", linewidth=0.2, color=colors["grid_minor"], alpha=0.35)
+    ax.set_xlabel("Frequência (Hz)", fontsize=style["axis"], labelpad=6, color=colors["gray"])
+    ax.set_ylabel("PPV (mm/s)", fontsize=style["axis"], labelpad=6, color=colors["gray"])
     ax.tick_params(axis="both", labelsize=style["tick"])
     if should_break_y:
         handles_top, labels_top = ax_top.get_legend_handles_labels()
         handles_bottom, labels_bottom = ax.get_legend_handles_labels()
-        ax_top.legend(handles_top + handles_bottom, labels_top + labels_bottom, loc="center left", bbox_to_anchor=(1.02, -0.15), frameon=False, fontsize=style["legend"])
+        _legend_below(ax, style, handles=handles_top + handles_bottom, labels=labels_top + labels_bottom, ncol=4)
+        fig.subplots_adjust(left=0.10, right=0.97, top=0.88, bottom=0.22, hspace=0.08)
     else:
-        ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=False, fontsize=style["legend"])
-    if should_break_y:
-        fig.subplots_adjust(left=0.10, right=0.78, top=0.88, bottom=0.14, hspace=0.08)
-    else:
+        _legend_below(ax, style, ncol=4)
         fig.tight_layout(pad=1.2)
     # Mantém a mesma ordem: primeiro fixa a geometria final, depois calcula
     # caixas de rótulos e escolhe posições sem sobreposição.

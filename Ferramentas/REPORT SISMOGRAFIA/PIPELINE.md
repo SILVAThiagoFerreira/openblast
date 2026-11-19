@@ -30,6 +30,7 @@
 - Entrada: registros validados
 - Saída: registros avaliados e resumo da campanha
 - Validação: consistência entre o número de registros e o resumo
+- Conformidade: PSPL contra 134 dB(L) e PPV de cada eixo contra a curva NBR 9653 na frequência do próprio eixo. Cada ultrapassagem fica em `nbr_exceedances` e cada dado ausente em `missing_criteria`; o índice executivo não define conformidade.
 
 ## 6. Validação Dos Resultados
 
@@ -40,7 +41,7 @@
 ## 7. Geração Das Saídas
 
 - Entrada: resultados processados e configuração
-- Saída: PDF, PNG, nota WhatsApp, JSON consolidado, manifesto e gráficos.
+- Saída: PDF, PNG, nota WhatsApp, JSON consolidado, manifesto e gráficos. A nota e a conclusão listam cada ponto com critério ultrapassado (critério, valor e limite); o cartão de cada ponto mostra o motivo e destaca em vermelho a célula ultrapassada.
   Para até três pontos, PDF e PNG são uma página A4 com resumo, os dois
   gráficos lado a lado em cards de 174 pt, os cartões dos pontos e o rodapé;
   acima disso, o PDF recebe páginas de continuação.
