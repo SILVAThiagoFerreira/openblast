@@ -29,7 +29,8 @@ def test_web_ui_exposes_the_example_loader_and_pipeline_hook():
     assert 'id="example-btn"' in index
     assert "const loadExample" in app
     assert "SISMO_CONFIG?.examples" in app
-    assert "Exemplo carregado" in app
+    assert "await generateReport();" in app
+    assert 'id="preview-img"' in index
 
 
 def test_web_normative_status_mirrors_python_contract():

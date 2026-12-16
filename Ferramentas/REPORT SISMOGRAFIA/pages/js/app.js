@@ -17,6 +17,9 @@
   const clientInput = document.getElementById("client-input");
   const vibrationTargetInput = document.getElementById("vibration-target-input");
   const showVibrationIndexInput = document.getElementById("show-vibration-index-input");
+  const previewLink = document.getElementById("preview-link");
+  const previewImg = document.getElementById("preview-img");
+  const noteTextEl = document.getElementById("note-text");
 
   /** @type {File[]} */
   let selected = [];
@@ -75,6 +78,8 @@
 
   const clearGeneratedResults = () => {
     resultsSection.hidden = true;
+    previewImg.removeAttribute("src");
+    noteTextEl.textContent = "";
     revokeLastUrls();
   };
 
@@ -163,7 +168,6 @@
     selected = files;
     clearGeneratedResults();
     renderList();
-    setStatus("Exemplo carregado. Clique em Gerar relatório para continuar.", "ok");
   };
 
   if (exampleBtn) {
@@ -176,9 +180,12 @@
       } catch (err) {
         console.error(err);
         setStatus(`Erro: ${err.message}`, "error");
-      } finally {
         exampleBtn.disabled = false;
+        return;
       }
+      exampleBtn.disabled = false;
+      // O exemplo gera o relatório na hora e mostra a visualização logo abaixo.
+      await generateReport();
     });
   }
 
@@ -318,62 +325,41 @@
     };
   };
 
-  const renderResults = (result) => {
+  const RESULT_FILES = [
+    { key: "pdf", title: "Relatório onepage" },
+    { key: "png", title: "Imagem do relatório" },
+    { key: "whatsapp", title: "Nota WhatsApp" },
+  ];
+
+  const renderResults = async (result) => {
     revokeLastUrls();
     resultsGrid.innerHTML = "";
 
-    const specs = [
-      {
-        key: "whatsapp",
-        number: "01",
-        title: "Nota para WhatsApp",
-        description: "Resumo pronto para encaminhar.",
-        category: "TXT · WhatsApp",
-        previewLabel: "Ver texto",
-      },
-      {
-        key: "pdf",
-        number: "02",
-        title: "Relatório onepage",
-        description: "Uma página com resumo, gráficos e pontos.",
-        category: "PDF · Relatório",
-        previewLabel: "Abrir PDF",
-      },
-      {
-        key: "png",
-        number: "03",
-        title: "Imagem do relatório",
-        description: "Imagem A4 completa, pronta para anexo.",
-        category: "PNG · Imagem",
-        previewLabel: "Ver imagem",
-      },
-    ];
-
-    for (const spec of specs) {
+    const urls = {};
+    for (const spec of RESULT_FILES) {
       const art = result.artifacts[spec.key];
       const url = URL.createObjectURL(art.blob);
+      urls[spec.key] = url;
       lastArtifactUrls.push(url);
-      const card = document.createElement("article");
-      card.className = "result-card";
-      card.innerHTML = `
-        <div class="result-card__head">
-          <span class="result-card__number">${spec.number}</span>
-          <span class="result-card__status"><span class="result-card__status-dot"></span>PRONTO</span>
+      const row = document.createElement("div");
+      row.className = "file";
+      row.innerHTML = `
+        <div class="file__info">
+          <span class="file__title">${escapeHtml(spec.title)}</span>
+          <span class="file__meta">${escapeHtml(art.name)} · ${formatBytes(art.blob.size)}</span>
         </div>
-        <h3>${escapeHtml(spec.title)}</h3>
-        <p>${escapeHtml(spec.description)}</p>
-        <p class="result-card__filename">${escapeHtml(art.name)} · ${formatBytes(art.blob.size)}</p>
-        <div class="result-card__footer">
-          <span class="result-card__category">${escapeHtml(spec.category)}</span>
-          <span>
-            <a class="tool-link tool-link--ghost" href="${url}" target="_blank" rel="noopener">${spec.previewLabel}</a>
-            &nbsp;·&nbsp;
-            <a class="tool-link" href="${url}" download="${escapeHtml(art.name)}">Baixar</a>
-          </span>
+        <div class="file__actions">
+          <a class="tool-link" href="${url}" target="_blank" rel="noopener">Abrir</a>
+          <a class="tool-link" href="${url}" download="${escapeHtml(art.name)}">Baixar</a>
         </div>
       `;
-      resultsGrid.appendChild(card);
+      resultsGrid.appendChild(row);
     }
+
+    // Visualização: a imagem do relatório aparece direto na página.
+    previewImg.src = urls.png;
+    previewLink.href = urls.png;
+    noteTextEl.textContent = await result.artifacts.whatsapp.blob.text();
 
     const zipUrl = URL.createObjectURL(result.zip.blob);
     lastArtifactUrls.push(zipUrl);
@@ -385,7 +371,7 @@
     resultsSection.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  generateBtn.addEventListener("click", async () => {
+  const generateReport = async () => {
     if (selected.length === 0) return;
     generateBtn.disabled = true;
     if (exampleBtn) exampleBtn.disabled = true;
@@ -393,7 +379,7 @@
     setStatus("");
     try {
       const result = await runPipeline();
-      renderResults(result);
+      await renderResults(result);
       setStatus("Relatório gerado com sucesso.", "ok");
     } catch (err) {
       console.error(err);
@@ -403,5 +389,7 @@
       if (exampleBtn) exampleBtn.disabled = false;
       generateBtn.classList.remove("is-loading");
     }
-  });
+  };
+
+  generateBtn.addEventListener("click", generateReport);
 })();

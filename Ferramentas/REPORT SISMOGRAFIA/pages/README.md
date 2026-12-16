@@ -19,10 +19,14 @@ Antes da geração, o usuário informa a unidade de serviço no campo
 preenchido é aplicado ao cabeçalho e ao escopo do relatório somente naquela
 execução.
 
-Para uma demonstração rápida, o botão **Carregar exemplo** preenche a lista com
-três CSVs pequenos e sanitizados publicados em `assets/examples/`. Depois do
-carregamento, o usuário ainda clica em **Gerar relatório**; o exemplo percorre
-exatamente o mesmo parser, validação, avaliação e exportação dos arquivos locais.
+Para uma demonstração rápida, o botão **Carregar exemplo** carrega três CSVs
+pequenos e sanitizados de `assets/examples/` e gera o relatório na hora. O
+exemplo percorre exatamente o mesmo parser, validação, avaliação e exportação
+dos arquivos locais.
+
+Depois da geração, a página mostra a imagem do relatório (PNG), a lista de
+arquivos para abrir ou baixar, o ZIP e a nota para WhatsApp recolhível. Essa
+visualização é o contrato da tela de resultado.
 
 ## Paleta ENAEX
 
