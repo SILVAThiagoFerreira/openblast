@@ -64,6 +64,9 @@ Processar uma campanha sismográfica a partir de CSVs de sismógrafo, avaliar co
 - Os nomes dos arquivos finais usam o prefixo `ENAEX_NSR` e a data do evento.
 - O nome da pasta de execução é derivado de data e hora para rastreabilidade.
 - O gráfico de vibração usa eixo Y quebrado quando a faixa dos pontos é muito pequena em relação à curva normativa.
+  Na versão web, o painel da curva ABNT ocupa cerca de 32% da altura do gráfico e o painel do PPV recebe o restante,
+  com ticks no passo `vibration_y_tick_step`. Os rótulos dos pontos são posicionados entre oito direções ao redor do
+  marcador e nunca cobrem marcadores, a curva/limite nem outro rótulo; se não houver espaço livre, vence o menor conflito.
 - O PNG do relatório é gerado por rasterização direta da primeira página do PDF, preservando a proporção original.
 - Para até três pontos, os dois gráficos normativos ficam lado a lado na mesma
   página A4 do resumo. Campanhas maiores usam páginas de continuação apenas
