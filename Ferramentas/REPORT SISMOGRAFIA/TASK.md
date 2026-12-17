@@ -76,7 +76,8 @@ Pages.
 - Versão web: o painel inferior do PPV ficou mais alto (curva ABNT em ~32% da
   altura do gráfico, ticks em `vibration_y_tick_step`), a marca de quebra do eixo
   deixou de cobrir o tick de 1,0 e os rótulos dos pontos passaram a ser escolhidos
-  entre oito posições sem sobrepor marcadores, linhas ou outros rótulos. Coberto
+  entre oito posições, coladas ao próprio ponto e sem sobrepor marcadores, linhas ou
+  outros rótulos; os ticks do eixo Y ficam centralizados na linha. Coberto
   por `tests/test_charts_web.js`.
 
 ## Entregáveis
