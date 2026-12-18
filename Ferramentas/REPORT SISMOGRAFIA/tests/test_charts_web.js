@@ -5,15 +5,18 @@ const vm = require("node:vm");
 // Fake canvas records the exact paths drawn by the browser chart renderer.
 const paths = [];
 const drawn = [];
+const fills = [];
 let path = [];
+let fillStyle = null;
 const ctx = new Proxy({
   beginPath() { path = []; },
   moveTo(x, y) { path.push(["M", x, y]); },
   lineTo(x, y) { path.push(["L", x, y]); },
   stroke() { paths.push(path.slice()); },
+  fill() { fills.push({ style: fillStyle, len: path.length }); },
   fillText(text, x, y) { drawn.push({ text, x, y }); },
   measureText(text) { return { width: text.length * 10 }; },
-}, { get(target, key) { return key in target ? target[key] : () => {}; }, set(target, key, value) { target[key] = value; return true; } });
+}, { get(target, key) { return key in target ? target[key] : () => {}; }, set(target, key, value) { if (key === "fillStyle") fillStyle = value; target[key] = value; return true; } });
 const window = { SismoCompliance: { interpolateLimit(x) { return x < 40 ? 20 + (x - 15) * 30 / 25 : 50; } } };
 const sandbox = { window, document: { createElement() { return { getContext() { return ctx; } }; } }, console };
 vm.runInNewContext(fs.readFileSync("pages/js/charts.js", "utf8"), sandbox);
@@ -65,10 +68,14 @@ window.SismoCharts.makePressureChart([
 assertLabelsClear(["Alpha", "106,0", "Beta", "105,6", "Gamma", "106,2"], CANVAS_W, CANVAS_H);
 
 drawn.length = 0;
+fills.length = 0;
 window.SismoCharts.makeVibrationChart([
   { point_name: "Alpha", tran_freq_hz: 30, tran_ppv_mm_s: 0.5, evaluation: { ppv_max_freq_hz: 30, ppv_max_mm_s: 0.5 } },
   { point_name: "Beta", long_freq_hz: 30.4, long_ppv_mm_s: 0.48, evaluation: { ppv_max_freq_hz: 30.4, ppv_max_mm_s: 0.48 } },
   { point_name: "Gamma", tran_freq_hz: 29.8, tran_ppv_mm_s: 0.46, evaluation: { ppv_max_freq_hz: 29.8, ppv_max_mm_s: 0.46 } },
 ], { limits: { nbr9653_curve: curve }, charts: { vibration_use_broken_y: true, vibration_y_tick_step: 0.2 } });
 assertLabelsClear(["Alpha", "Beta", "Gamma"], CANVAS_W, CANVAS_H);
+// Uma seta por ponto monitorado: cabeça preenchida (3 vértices) na cor escura do texto.
+const arrowHeads = fills.filter((f) => f.style === "#3D4148" && f.len === 3);
+assert.equal(arrowHeads.length, 3, "PPV deve ter exatamente 3 setas, uma por ponto");
 console.log("Rótulos de pressão e PPV sem sobreposição dentro do canvas: OK");
