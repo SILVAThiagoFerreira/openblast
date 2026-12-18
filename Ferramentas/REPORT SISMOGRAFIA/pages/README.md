@@ -138,3 +138,7 @@ Toda a operação roda no dispositivo do usuário. Isso significa:
 [pdf-lib]: https://pdf-lib.js.org/
 [pdf.js]: https://mozilla.github.io/pdf.js/
 [JSZip]: https://stuk.github.io/jszip/
+
+## Visualizador da prévia
+
+Clicar na prévia abre uma janela sobre a página com zoom (botões, roda do mouse, pinça, duplo clique), arraste e a opção "Abrir em janela" (`js/viewer.js`).
