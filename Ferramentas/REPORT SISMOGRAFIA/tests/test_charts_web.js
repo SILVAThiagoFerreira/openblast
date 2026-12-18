@@ -78,4 +78,13 @@ assertLabelsClear(["Alpha", "Beta", "Gamma"], CANVAS_W, CANVAS_H);
 // Uma seta por ponto monitorado: cabeça preenchida (3 vértices) na cor escura do texto.
 const arrowHeads = fills.filter((f) => f.style === "#3D4148" && f.len === 3);
 assert.equal(arrowHeads.length, 3, "PPV deve ter exatamente 3 setas, uma por ponto");
+// Uma comunidade com transversal, longitudinal e vertical recebe três setas, uma para cada ponto.
+drawn.length = 0;
+fills.length = 0;
+window.SismoCharts.makeVibrationChart([
+  { point_name: "Delta", tran_freq_hz: 30, tran_ppv_mm_s: 0.5, long_freq_hz: 27, long_ppv_mm_s: 0.4, vert_freq_hz: 33, vert_ppv_mm_s: 0.3, evaluation: { ppv_max_freq_hz: 30, ppv_max_mm_s: 0.5 } },
+], { limits: { nbr9653_curve: curve }, charts: { vibration_use_broken_y: true, vibration_y_tick_step: 0.2 } });
+assertLabelsClear(["Delta"], CANVAS_W, CANVAS_H);
+const deltaArrows = fills.filter((f) => f.style === "#3D4148" && f.len === 3);
+assert.equal(deltaArrows.length, 3, "Comunidade com 3 pontos deve ter 3 setas");
 console.log("Rótulos de pressão e PPV sem sobreposição dentro do canvas: OK");
