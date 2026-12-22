@@ -65,34 +65,63 @@ Processar uma campanha sismográfica a partir de CSVs de sismógrafo, avaliar co
 - O nome da pasta de execução é derivado de data e hora para rastreabilidade.
 - O gráfico de vibração usa eixo Y quebrado quando a faixa dos pontos é muito pequena em relação à curva normativa.
   Na versão web, o painel da curva ABNT ocupa cerca de 32% da altura do gráfico e o painel do PPV recebe o restante,
-  com ticks no passo `vibration_y_tick_step`. Com até três pontos de nome curto (até 26 caracteres), cada rótulo
-  tem uma seta fina para cada marcador do próprio ponto (três por comunidade no PPV). Com quatro pontos ou mais,
-  ou com nome longo, os gráficos usam o número do ponto, o mesmo que antecede o nome em “Pontos Monitorados”;
-  no PPV o número fica no maior eixo e pontos coincidentes dividem o rótulo.
+  com ticks no passo `vibration_y_tick_step`. Cada rótulo de ponto fica em posição livre, a pelo menos 30 px do marcador,
+  e tem uma seta fina para cada um de seus pontos no gráfico (cabeça preenchida na borda do marcador). No PPV, uma comunidade com transversal, longitudinal e vertical recebe três setas. Nunca cobrem
+  marcadores, a curva/limite nem outro rótulo, e as setas evitam cruzar marcadores, linhas e outras setas.
 - O PNG do relatório é gerado por rasterização direta da primeira página do PDF, preservando a proporção original.
 - Para até três pontos, os dois gráficos normativos ficam lado a lado na mesma
   página A4 do resumo. Campanhas maiores usam páginas de continuação apenas
   para os pontos excedentes.
 - A composição da primeira página reserva folga fixa para o rodapé, impedindo que cartões e tabelas finais avancem sobre a assinatura visual.
-- A primeira página segue a ordem: cabeçalho, “Resumo da Campanha Realizada” (quatro indicadores), “Conclusão
-  Técnica”, os dois gráficos e até três blocos de pontos. Ponto com dado ausente impede declarar conformidade
-  total no PDF e na nota WhatsApp.
+- O resumo executivo usa o título “Resumo da Campanha Realizada”, escopo
+  textual com indicador semântico de vibração, conclusão técnica antes dos
+  gráficos e cartões horizontais de pontos monitorados com status à direita.
+- O cabeçalho é editorial e leve: logo, metadados, tipografia escura e uma
+  regra horizontal; não usa selo circular, faixa cinza ou seta decorativa.
 
 ## Identidade Visual do Relatório
 
-Contrato da versão web (`pages/js/`), que é a emissão em uso. `src/report.py` mantém o layout Python próprio.
+Definida em `config.json` e consumida por `src/report.py` e `pages/js/`.
+Serve como referência para novas edições visuais — mudanças pontuais são
+permitidas desde que preservem a linguagem abaixo.
 
-- **Linguagem:** fundo branco, sem cartões, molduras, sombras ou preenchimentos; blocos separados por fios finos.
-- **Cores:** vermelho `#B5121B` no título e na semântica de ultrapassagem; grafite `#3D4148`; cinzas; conformidade
-  em texto pequeno `#3F7600`.
-- **Cabeçalho e rodapé:** título, `CAMPANHA dd/mm/aaaa - CLIENTE` e logo Enaex uma única vez; rodapé
-  `BASE NORMATIVA: ... - DNA - ENAEX` com o ícone de DNA.
-- **Tamanhos (pt):** título 20; indicadores 20; conclusão e nome do ponto 11; tabelas 9; rótulos mínimos 8
-  (inclusive dentro dos gráficos, fora o que for reduzido para caber numa célula).
-- **Pontos:** três colunas na largura total, rótulo à esquerda e valor à direita; status em texto; o motivo
-  informa o critério ultrapassado ou o dado ausente.
-- **Aproveitamento da página:** os gráficos ficam lado a lado, com altura de 210 a 370 pt conforme a sobra, e o
-  raster é gerado na mesma proporção; a sobra restante vai para linhas e espaços dos blocos.
+**Paleta.** Branco `#FFFFFF` domina as superfícies. Cinza Enaex `#38424B`
+fica nos títulos e elementos estruturais; vermelho `#E20613` é usado com
+contenção no logo, nas réguas e nos acentos; `#D9DEE7` é usado nos contornos
+e separadores. O verde `#67C70A` continua reservado à indicação positiva;
+badges usam fundos e textos semânticos claros configurados como
+`status_*_bg` e `status_*_text`.
+
+**Componentes.**
+- **Cards** brancos, quase planos, com contorno fino (`card_border_width`),
+  raio discreto (`card_radius`) e sem sombra projetada.
+- **Section headers** com regra superior cinza, acento vermelho curto e título
+  escuro; o parâmetro `section_header_height` preserva o alinhamento entre
+  Python e web sem repetir barras pesadas.
+- **Réguas vermelhas** curtas abaixo dos H1 “Resumo da Campanha Realizada” e
+  “Pontos Monitorados”.
+- **Cards de pontos** com cabeçalho tipográfico escuro, divisor fino, tabelas
+  internas claras e status à direita; não há régua vertical que altere a
+  largura útil dos dados.
+- **Selo de status** ("CONFORME ABNT" / "VERIFICAR" / "DADO AUSENTE") em
+  badge semântico claro, com ícone compacto e contraste controlado.
+- **Tabelas internas** sem bordas nas células: apenas rótulos em cinza-claro e
+  linhas horizontais finas (`#D9DEE7`, 0.35–0.4pt) entre linhas.
+
+**Espaçamentos-chave.** `POINT_CARD_GAP=14`, `POINTS_TITLE_GAP=22`,
+`CHART_TO_POINTS_GAP=16`, `CHARTS_TOP_LIMIT=484`. Card do escopo com altura
+72 para acomodar as quatro linhas do bloco. Card de conclusão em y=488,
+escopo em y=566.
+
+**Proporção dos gráficos.** `charts.figure_height=4.8` define a altura útil
+compartilhada entre o PNG Python e o Canvas online sem alterar a largura do
+card. `charts.web_figure_width=6.5` e `figure_dpi=220` resultam em 1430×763 px
+no Canvas; o PDF e a imagem A4 preservam o mesmo enquadramento. O topo dos
+cards fica fixo em y=484 para manter a separação da conclusão técnica.
+
+**Rodapé.** Fundo branco em toda a largura, fio vermelho de 1,5 pt no topo,
+texto normativo cinza à esquerda, divisor vertical leve e assinatura escura
+“DNA • ENAEX” à direita.
 
 ## Limitações Conhecidas
 
