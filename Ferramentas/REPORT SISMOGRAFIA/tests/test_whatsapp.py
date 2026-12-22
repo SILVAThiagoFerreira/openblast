@@ -94,3 +94,16 @@ def test_whatsapp_status_is_conforme_only_when_normative_criteria_pass():
     note = build_whatsapp_note([record], summary, config)
 
     assert "✅ *STATUS:* Todos os parâmetros estão em conformidade com a *ABNT NBR 9653:2018*." in note
+
+
+def test_missing_data_never_reports_full_conformity():
+    from src.whatsapp import build_whatsapp_note
+
+    summary = {
+        "all_conforme_abnt": True,
+        "missing_evaluation_points": ["PONTO SEM FREQUENCIA"],
+    }
+    note = build_whatsapp_note([], summary, {})
+
+    assert "Todos os parâmetros estão em conformidade" not in note
+    assert "Dado ausente para avaliação: PONTO SEM FREQUENCIA" in note

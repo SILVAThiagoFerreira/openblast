@@ -84,6 +84,12 @@ Pages.
   intencional e vale só para o Pages. Coberto
   por `tests/test_charts_web.js`.
 
+- Versão web: relatório revisado para leitura no celular (textos de 8 a 20 pt, gráficos com altura
+  ajustada à página, numeração dos pontos nos gráficos quando há 4 ou mais pontos ou nomes longos, motivo do
+  dado ausente, nota WhatsApp sem declarar conformidade quando falta dado). Substitui as medidas de cartão
+  citadas acima. Pendente: sincronizar `pages/` com `docs/` na publicação e aplicar a mesma regra de dado
+  ausente em `src/whatsapp.py`.
+
 ## Entregáveis
 
 - arquivos de documentação completos

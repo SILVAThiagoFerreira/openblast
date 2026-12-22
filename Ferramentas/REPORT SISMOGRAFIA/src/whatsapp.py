@@ -60,10 +60,12 @@ def build_whatsapp_note(records: List[Dict], summary: Dict, config: Dict) -> str
             status_lines.append(f"   • {entry.get('point_name') or 'N/D'}: {details}")
         if missing_points:
             status_lines.append(f"   • Dado ausente para avaliação: {', '.join(missing_points)}")
-    elif all_conforme is True:
+    elif all_conforme is True and not missing_points:
         status_lines.append(f"✅ *STATUS:* Todos os parâmetros estão em conformidade com a *{base_normativa}*.")
     else:
         status_lines.append(f"⚠️ *STATUS:* Verificar dados ausentes para a *{base_normativa}*.")
+        if missing_points:
+            status_lines.append(f"   • Dado ausente para avaliação: {', '.join(missing_points)}")
 
     point_lines: List[str] = []
     for record in records:
