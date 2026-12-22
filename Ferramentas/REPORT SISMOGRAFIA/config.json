@@ -92,6 +92,7 @@
     "chart_inner_padding": 6,
     "card_radius": 3,
     "card_border_width": 0.55,
+    "executive_title_size": 11.5,
     "section_header_height": 20,
     "section_rule_width": 0.85,
     "section_accent_width": 26,
