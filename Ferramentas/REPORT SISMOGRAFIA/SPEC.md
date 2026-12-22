@@ -119,6 +119,11 @@ card. `charts.web_figure_width=6.5` e `figure_dpi=220` resultam em 1430×763 px
 no Canvas; o PDF e a imagem A4 preservam o mesmo enquadramento. O topo dos
 cards fica fixo em y=484 para manter a separação da conclusão técnica.
 
+**Versão web (revisão atual).** O PDF/PNG online não desenha linhas divisórias
+(cabeçalhos de seção, tabelas e rodapé). No rodapé, a base normativa fica à
+esquerda e “DNA - ENAEX” com o ícone à direita. O texto de rodapé abaixo
+descreve a versão Python.
+
 **Rodapé.** Fundo branco em toda a largura, fio vermelho de 1,5 pt no topo,
 texto normativo cinza à esquerda, divisor vertical leve e assinatura escura
 “DNA • ENAEX” à direita.
