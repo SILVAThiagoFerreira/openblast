@@ -42,14 +42,14 @@ def test_processor_builds_manifest(temp_workspace):
         "Pessoas",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][0]["tools"]] == [
-        "Perfil de Furo",
-        "Desvios de Inclinação e Azimute",
+        "Perfil de Carga",
+        "Desvios de Perfuração",
         "Consolidação Plan./Exec.",
-        "Analisador de Furos - OPITDEV",
-        "Relatório de Profundidades - OPITDEV",
+        "Analisador de Furos",
+        "Relatório de Profundidades",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][1]["tools"]] == [
-        "Delimitações - DXF e KMZ",
+        "Delimitações DXF e KMZ",
         "Plano de Fogo Previsto",
         "Plano de Fogo Realizado",
         "Aviso de Desmonte",
@@ -58,26 +58,26 @@ def test_processor_builds_manifest(temp_workspace):
     assert [tool["formal_title"] for tool in manifest["hubs"][2]["tools"]] == [
         "Planejamento de Sismografia",
         "Monitoramento Sismográfico",
-        "Analisador de Sismograma - Waveform",
+        "Analisador de Sismograma",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][3]["tools"]] == [
-        "CHI - Habilitação Interna",
+        "CHI",
     ]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
-        "Delimitações - DXF e KMZ",
+        "Delimitações DXF e KMZ",
         "Consolidação Plan./Exec.",
         "Tempos e Movimentos",
-        "Perfil de Furo",
+        "Perfil de Carga",
         "Plano de Fogo Realizado",
         "Monitoramento Sismográfico",
-        "Analisador de Sismograma - Waveform",
-        "Desvios de Inclinação e Azimute",
+        "Analisador de Sismograma",
+        "Desvios de Perfuração",
         "Plano de Fogo Previsto",
-        "Analisador de Furos - OPITDEV",
+        "Analisador de Furos",
         "Aviso de Desmonte",
         "Planejamento de Sismografia",
-        "Relatório de Profundidades - OPITDEV",
-        "CHI - Habilitação Interna",
+        "Relatório de Profundidades",
+        "CHI",
     ]
     assert all(tool["repository_id"] != "correcao-de-cargas" for tool in manifest["tools"])
     assert manifest["tools"][1]["description"] == (
@@ -128,10 +128,10 @@ def test_processor_builds_public_manifest(temp_workspace):
     assert "tool_count" not in manifest["hubs"][0]
     assert [hub["title"] for hub in manifest["hubs"]] == ["Perfuração", "Plano de Fogo e Desmonte", "Sismografia"]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
-        "Delimitações - DXF e KMZ",
-        "Perfil de Furo",
+        "Delimitações DXF e KMZ",
+        "Perfil de Carga",
         "Monitoramento Sismográfico",
-        "Analisador de Sismograma - Waveform",
-        "Desvios de Inclinação e Azimute",
+        "Analisador de Sismograma",
+        "Desvios de Perfuração",
     ]
     assert all(tool["repository_id"] != "correcao-de-cargas" for tool in manifest["tools"])

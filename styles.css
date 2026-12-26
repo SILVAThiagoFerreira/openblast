@@ -289,3 +289,15 @@ a { color: inherit; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Padrão comum dos dois hubs */
+:root { --graphite: #3C3F44; }
+.masthead { padding-top: 24px; }
+.brand { gap: 10px; }
+.brand__logo { width: 34px; height: 34px; object-fit: contain; }
+.partner-logo { height: 40px; width: auto; }
+.page-title { font-size: 32px; }
+.tool-card { height: 170px; min-height: 0; }
+.tool-card__status { position: absolute; top: 12px; right: 12px; margin: 0; }
+@media (max-width: 780px) { .masthead { padding-top: 18px; } .brand__logo { width: 28px; height: 28px; } .partner-logo { height: 30px; } .page-title { font-size: 26px; } }
+@media (max-width: 600px) { .tool-card { height: auto; } .tool-card__status { position: static; margin-top: 4px; } }

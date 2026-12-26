@@ -96,7 +96,7 @@ def test_frontend_copy_is_clean(project_root):
     assert "Ferramentas corporativas e operacionais de uso transversal." not in public_index_text
     assert "Ferramentas corporativas e operacionais de uso transversal." not in us_index_text
     assert "VISUAL/LOGO%20OPENBLAST%20TRANSPARENTE.png" in public_index_text
-    assert "VISUAL/LOGO%20OPENBLAST%20TRANSPARENTE.png" in us_index_text
+    assert "ob/openblast-logo.png" in us_index_text
     assert "brand__wordmark" in public_index_text
     assert "brand__wordmark" in us_index_text
     assert public_index_text.count("brand__logo") == 1

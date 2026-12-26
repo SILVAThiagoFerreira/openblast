@@ -1,0 +1,8 @@
+/* Padrão tipográfico OpenBlast US Vale Verde: Roboto Light em todas as páginas */
+@font-face{font-family:"OB Roboto Light";src:url("Roboto-Light.ttf") format("truetype");font-weight:100 900;font-style:normal;font-display:swap}
+html:not(#_a):not(#_b),
+html:not(#_a):not(#_b) *,
+html:not(#_a):not(#_b) *::before,
+html:not(#_a):not(#_b) *::after,
+html:not(#_a):not(#_b) *::placeholder,
+html:not(#_a):not(#_b) input::file-selector-button{font-family:"OB Roboto Light",sans-serif!important;font-weight:300!important;font-style:normal!important;font-synthesis:none!important}
