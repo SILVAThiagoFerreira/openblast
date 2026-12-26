@@ -23,7 +23,7 @@ REQUIRED_TOP_LEVEL_KEYS = (
     "hubs",
 )
 
-REQUIRED_TOOL_METADATA_KEYS = ("description", "kind", "accent", "accent2")
+REQUIRED_TOOL_METADATA_KEYS = ("description", "summary", "kind", "accent", "accent2")
 REQUIRED_PUBLICATION_TARGET_KEYS = ("slug", "manifest_path", "html_path", "hub_slugs")
 HEX_COLOR_PATTERN = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 PRIMARY_PUBLISHING_SLUG = "usvaleverde"
@@ -218,6 +218,14 @@ def _validate_sections(config: dict) -> None:
                 f"Publishing target '{target['slug']}' has an invalid excluded_repository_ids list"
             )
 
+        if "included_repository_ids" in target:
+            _require_non_empty_list(target, "included_repository_ids")
+            unknown = [item for item in target["included_repository_ids"] if item not in all_group_ids]
+            if unknown:
+                raise ConfigError(
+                    f"Publishing target '{target['slug']}' includes unknown repository id(s): {unknown}"
+                )
+
         seen_exclusions: set[str] = set()
         for repository_id in excluded_repository_ids:
             if not isinstance(repository_id, str) or not repository_id.strip():
@@ -297,6 +305,7 @@ def _resolve_publication_targets(config: dict, project_root: Path) -> list[dict]
                 "html_file": (project_root / target["html_path"]).resolve(),
                 "hub_slugs": list(target["hub_slugs"]),
                 "excluded_repository_ids": list(target.get("excluded_repository_ids", [])),
+                "included_repository_ids": target.get("included_repository_ids"),
             }
         )
     return resolved_targets

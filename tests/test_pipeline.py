@@ -38,9 +38,9 @@ def test_pipeline_end_to_end(temp_workspace):
     assert any(tool["repository_id"] == "planejador-campanha-sismografia" for tool in manifest_payload["tools"])
     assert any(tool["repository_id"] == "temposemovimentos" for tool in manifest_payload["tools"])
     assert any(tool["repository_id"] == "chi-usvaleverde" for tool in manifest_payload["tools"])
-    assert len(manifest_payload["hubs"]) == 2
-    assert manifest_payload["hubs"][0]["title"] == "Ferramentas Gerais"
-    assert manifest_payload["hubs"][1]["title"] == "Ferramentas Locais"
+    assert len(manifest_payload["hubs"]) == 4
+    assert manifest_payload["hubs"][0]["title"] == "Perfuração"
+    assert manifest_payload["hubs"][1]["title"] == "Plano de Fogo e Desmonte"
     assert "tool_count" not in manifest_payload["hubs"][0]
     assert "tool_count" not in manifest_payload["hubs"][1]
     assert manifest_payload["publication"]["slug"] == "usvaleverde"
@@ -51,7 +51,7 @@ def test_pipeline_end_to_end(temp_workspace):
     assert not any(tool["repository_id"] == "analizador-de-pre-corte-opitdev" for tool in public_manifest_payload["tools"])
     assert not any(tool["repository_id"] == "aviso-desmonte" for tool in public_manifest_payload["tools"])
     assert not any(tool["repository_id"] == "chi-usvaleverde" for tool in public_manifest_payload["tools"])
-    assert len(public_manifest_payload["hubs"]) == 1
+    assert len(public_manifest_payload["hubs"]) == 3
     assert "tool_count" not in public_manifest_payload["hubs"][0]
     assert "correcao-de-cargas" not in (temp_workspace["public_dir"] / "index.html").read_text(encoding="utf-8")
     assert "Análise de Cargas - OpitAPP" not in (temp_workspace["us_dir"] / "index.html").read_text(encoding="utf-8")

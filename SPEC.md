@@ -73,3 +73,11 @@ Construir um pipeline que leia a planilha de repositorios, valide estrutura e se
 - `python main.py` gera o manifesto do hub US Vale Verde, o manifesto publico, o resumo e o log sem erro.
 - `python -m pytest` passa.
 - O hub visual carrega os cards a partir do manifesto.
+
+## Grupos por assunto (2026-12-26)
+
+Esta secao substitui as mencoes anteriores a `Ferramentas Gerais`, `Ferramentas Locais` e `Ferramentas US Vale Verde`, e aos nomes antigos das ferramentas.
+
+- Grupos: `Perfuração`, `Plano de Fogo e Desmonte`, `Sismografia` e `Pessoas`.
+- O hub publico publica somente as ferramentas listadas em `included_repository_ids` do target `public`. Ferramenta nova fica fora do publico ate ser incluida ali.
+- Cada ferramenta exige `summary` (linha curta do card) em `tool_metadata`.

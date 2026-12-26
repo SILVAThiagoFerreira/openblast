@@ -49,10 +49,19 @@
         "manifest_path": "output/public/tools_manifest.json",
         "html_path": "public/index.html",
         "hub_slugs": [
-          "ferramentas-gerais"
+          "perfuracao",
+          "plano-de-fogo",
+          "sismografia"
         ],
         "excluded_repository_ids": [
           "correcao-de-cargas"
+        ],
+        "included_repository_ids": [
+          "openblast-plano-de-voo",
+          "blasthole-profile-creator",
+          "report-sismografia",
+          "analisador-de-sismograma",
+          "analise-de-desvios-de-inclinacao-e-azimute"
         ]
       },
       {
@@ -60,8 +69,10 @@
         "manifest_path": "output/usvaleverde/tools_manifest.json",
         "html_path": "usvaleverde/index.html",
         "hub_slugs": [
-          "ferramentas-gerais",
-          "ferramentas-locais"
+          "perfuracao",
+          "plano-de-fogo",
+          "sismografia",
+          "pessoas"
         ],
         "excluded_repository_ids": [
           "correcao-de-cargas"
@@ -72,18 +83,21 @@
   "tool_metadata": {
     "openblast-plano-de-voo": {
       "description": "Conversão DXF em poligonal operacional com exportação KMZ para visualização no Google Earth.",
+      "summary": "Poligonal a partir de DXF, com KMZ",
       "kind": "flight",
       "accent": "#e20313",
       "accent2": "#ff7a24"
     },
     "usmvv_planned_and_executed_data_consolidation": {
       "description": "Algoritmo para consolidação operacional de dados de perfuração planejada e executada.",
+      "summary": "Perfuração planejada x executada",
       "kind": "console",
       "accent": "#e20313",
       "accent2": "#6c8cff"
     },
     "temposemovimentos": {
       "description": "Sistema de acompanhamento de frota em operações de carregamento de explosivo para análise de tempos e movimentos.",
+      "summary": "Frota no carregamento de explosivo",
       "kind": "timer",
       "accent": "#e20313",
       "accent2": "#ffb12a",
@@ -92,72 +106,84 @@
     },
     "blasthole-profile-creator": {
       "description": "Ferramenta para criação e leitura de perfis de blastholes com foco em clareza operacional.",
+      "summary": "Desenho do perfil de furos",
       "kind": "blast",
       "accent": "#e20313",
       "accent2": "#8dd3ff"
     },
     "pfr-openblast": {
       "description": "Algoritmo para consolidação de dados do O-PitSurface, BMO e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
+      "summary": "Consolida o realizado em XLSX",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ff5b35"
     },
     "plano-de-fogo-previsto": {
       "description": "Gerador de plano de fogo previsto a partir de dados de perfuração, com processamento local no navegador e exportação em XLSX.",
+      "summary": "Gera o previsto da perfuração em XLSX",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ffb12a"
     },
     "analizador-de-pre-corte-opitdev": {
       "description": "Analisador local de furos a partir de DXF do O-PitDev, com seleção entre pré-corte e face, tratativas por furo e exportação de lâmina operacional em PNG/PDF.",
+      "summary": "Pré-corte e face a partir de DXF",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#37c6b3"
     },
     "aviso-desmonte": {
       "description": "Criação de avisos de desmonte com áreas de influência, estruturas próximas, croqui operacional e exportação em PDF.",
+      "summary": "Áreas de influência e croqui em PDF",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ff7a24"
     },
     "planejador-campanha-sismografia": {
       "description": "Planejamento de campanhas de sismografia a partir de áreas DXF, comparação de cenários de posicionamento e exportação do relatório da campanha.",
+      "summary": "Posicionamento dos sismógrafos",
       "kind": "wave",
       "accent": "#e20313",
       "accent2": "#37c6b3"
     },
     "report-sismografia": {
       "description": "Relatório rápido para dados sismográficos, com foco em consulta visual objetiva e limpa.",
+      "summary": "Relatório rápido de vibração",
       "kind": "wave",
       "accent": "#e20313",
       "accent2": "#37c6b3"
     },
     "analisador-de-sismograma": {
       "description": "Análise de sismogramas em CSV com gráficos por canal, intervalos de desmonte e exportação de relatório em PDF.",
+      "summary": "Gráficos por canal e PDF",
       "kind": "wave",
       "accent": "#e20313",
       "accent2": "#2bb3a3"
     },
     "correcao-de-cargas": {
       "description": "Aplicação web para análise de carregamento em operações de perfuração e desmonte, com foco em identificar desvios de profundidade e carga total real em relação ao padrão estatístico do conjunto analisado.",
+      "summary": "Desvios de profundidade e carga",
       "kind": "charge",
       "accent": "#e20313",
       "accent2": "#ff8a2a"
     },
     "analise-de-desvios-de-inclinacao-e-azimute": {
       "description": "Ferramenta web para importar DXF de execução de furos, analisar desvios de inclinação, azimute e profundidade e exportar relatórios em PDF e Excel.",
+      "summary": "Furos executados a partir de DXF",
       "kind": "target",
       "accent": "#0f6a2b",
       "accent2": "#c79517"
     },
     "relatorio-profundidades-opitdev": {
       "description": "Comparação local de profundidades previstas e realizadas do DXF OPITDEV, com validação por furo e exportação PDF/CSV.",
+      "summary": "Previsto x realizado por furo",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ff5b35"
     },
     "chi-usvaleverde": {
       "description": "Consulta de habilitações internas dos colaboradores e geração de crachás CHI em PDF ou PNG.",
+      "summary": "Consulta e crachás CHI",
       "kind": "badge",
       "accent": "#e20313",
       "accent2": "#38414a"
@@ -166,31 +192,45 @@
   "hubs": {
     "groups": [
       {
-        "slug": "ferramentas-gerais",
-        "title": "Ferramentas Gerais",
-        "description": "Ferramentas compartilhadas da operação.",
+        "slug": "perfuracao",
+        "title": "Perfuração",
+        "description": "Perfuração e controle de furos.",
         "repository_ids": [
-          "openblast-plano-de-voo",
-          "correcao-de-cargas",
           "blasthole-profile-creator",
-          "report-sismografia",
-          "analisador-de-sismograma",
-          "analise-de-desvios-de-inclinacao-e-azimute"
+          "analise-de-desvios-de-inclinacao-e-azimute",
+          "usmvv_planned_and_executed_data_consolidation",
+          "analizador-de-pre-corte-opitdev",
+          "relatorio-profundidades-opitdev"
         ]
       },
       {
-        "slug": "ferramentas-locais",
-        "title": "Ferramentas Locais",
-        "description": "Ferramentas dedicadas à operação local.",
+        "slug": "plano-de-fogo",
+        "title": "Plano de Fogo e Desmonte",
+        "description": "Planejamento e execução do desmonte.",
         "repository_ids": [
-          "usmvv_planned_and_executed_data_consolidation",
-          "temposemovimentos",
-          "pfr-openblast",
+          "openblast-plano-de-voo",
+          "correcao-de-cargas",
           "plano-de-fogo-previsto",
-          "analizador-de-pre-corte-opitdev",
+          "pfr-openblast",
           "aviso-desmonte",
+          "temposemovimentos"
+        ]
+      },
+      {
+        "slug": "sismografia",
+        "title": "Sismografia",
+        "description": "Planejamento e leitura de vibração.",
+        "repository_ids": [
           "planejador-campanha-sismografia",
-          "relatorio-profundidades-opitdev",
+          "report-sismografia",
+          "analisador-de-sismograma"
+        ]
+      },
+      {
+        "slug": "pessoas",
+        "title": "Pessoas",
+        "description": "Habilitações da equipe.",
+        "repository_ids": [
           "chi-usvaleverde"
         ]
       }

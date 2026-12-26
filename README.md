@@ -98,3 +98,11 @@ Mudancas de interface devem seguir `VISUAL_STANDARD.md`. Esse arquivo descreve o
 - `validation.require_tool_metadata` e um guardrail e deve permanecer `true`.
 - A ferramenta `Relatório de Profundidades - OPITDEV` pertence ao grupo `Ferramentas Locais` e é publicada em `https://silvathiagoferreira.github.io/relatorio-profundidades-opitdev/`.
 - A ferramenta `Carteira de Habilitação Interna - CHI - Enaex Brasil` pertence ao grupo `Ferramentas Locais` e é publicada em `https://silvathiagoferreira.github.io/chi-usvaleverde/`; por conter dados de habilitação interna, não entra no hub público.
+
+## Grupos por assunto (2026-12-26)
+
+Esta secao substitui as mencoes anteriores a `Ferramentas Gerais`, `Ferramentas Locais` e `Ferramentas US Vale Verde`, e aos nomes antigos das ferramentas.
+
+- Grupos: `Perfuração`, `Plano de Fogo e Desmonte`, `Sismografia` e `Pessoas`.
+- O hub publico publica somente as ferramentas listadas em `included_repository_ids` do target `public`. Ferramenta nova fica fora do publico ate ser incluida ali.
+- Cada ferramenta exige `summary` (linha curta do card) em `tool_metadata`.

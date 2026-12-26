@@ -33,6 +33,7 @@ def build_tool_records(config: dict, workbook_result) -> list[ToolRecord]:
                 github_url=row.github_url,
                 pages_url=row.pages_url,
                 description=tool_meta["description"],
+                summary=tool_meta["summary"],
                 kind=tool_meta["kind"],
                 accent=tool_meta["accent"],
                 accent2=tool_meta["accent2"],
@@ -105,6 +106,7 @@ def build_manifest(
     else:
         allowed_hub_slugs = set(publication_target["hub_slugs"])
         excluded_repository_ids = set(publication_target.get("excluded_repository_ids", []))
+        included_repository_ids = publication_target.get("included_repository_ids")
         hub_groups = []
         for group in all_hub_groups:
             if group["slug"] not in allowed_hub_slugs:
@@ -114,6 +116,7 @@ def build_manifest(
                 tool
                 for tool in group["tools"]
                 if tool["repository_id"] not in excluded_repository_ids
+                and (included_repository_ids is None or tool["repository_id"] in included_repository_ids)
             ]
             if filtered_tools:
                 hub_groups.append(

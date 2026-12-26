@@ -195,6 +195,7 @@ function renderToolCard(tool) {
     <a class="tool-card${muted ? " tool-card--muted" : ""}" data-kind="${escapeHtml(tool.kind || "default")}" data-search-text="${fullSearchText}" href="${escapeHtml(tool.pages_url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${title}" aria-describedby="${descriptionId}">
       <span class="tool-card__hex" aria-hidden="true">${iconForTool(tool)()}</span>
       <span class="tool-card__title">${title}</span>
+      <span class="tool-card__summary">${escapeHtml(tool.summary)}</span>
       ${statusLine}
       <span class="sr-only" id="${descriptionId}">${escapeHtml(description)}</span>
     </a>

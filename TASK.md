@@ -49,3 +49,11 @@ Transformar a planilha de entrada em manifestos validados para dois hubs, com co
 - Cards podem ser ocultados de uma homepage especifica por configuracao, sem remover a ferramenta da origem.
 - O card `Análise de Cargas - OpitAPP` nao aparece nos manifestos `public` e `usvaleverde`, embora a origem continue validada com 15 registros após o cadastro da ferramenta CHI.
 - Publicar `Relatório de Profundidades - OPITDEV` no hub US Vale Verde a partir da linha validada da planilha, mantendo o processamento DXF local no navegador.
+
+## Grupos por assunto (2026-12-26)
+
+Esta secao substitui as mencoes anteriores a `Ferramentas Gerais`, `Ferramentas Locais` e `Ferramentas US Vale Verde`, e aos nomes antigos das ferramentas.
+
+- Grupos: `Perfuração`, `Plano de Fogo e Desmonte`, `Sismografia` e `Pessoas`.
+- O hub publico publica somente as ferramentas listadas em `included_repository_ids` do target `public`. Ferramenta nova fica fora do publico ate ser incluida ali.
+- Cada ferramenta exige `summary` (linha curta do card) em `tool_metadata`.

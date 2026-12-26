@@ -54,6 +54,8 @@ Arquivo: `config.json`
 | `publishing.targets[].html_path` | string | sim | Caminho do HTML sincronizado para a publicacao |
 | `publishing.targets[].hub_slugs[]` | array | sim | Lista de grupos incluidos na publicacao |
 | `tool_metadata.<repo>.description` | string | sim | Descricao do card |
+| `tool_metadata.<repo>.summary` | string | sim | Linha curta visivel no card |
+| `publishing.targets[].included_repository_ids[]` | array | nao | Lista fechada de ferramentas do target (usada no hub publico) |
 | `tool_metadata.<repo>.kind` | string | sim | Tipo de icone |
 | `tool_metadata.<repo>.accent` | string | sim | Cor principal |
 | `tool_metadata.<repo>.accent2` | string | sim | Cor secundaria |
@@ -66,7 +68,7 @@ Arquivo: `config.json`
 ## 3. Manifesto gerado
 Arquivo: `output/usvaleverde/tools_manifest.json`
 
-> O manifesto publico em `output/public/tools_manifest.json` segue o mesmo schema, mas filtra o hub para `Ferramentas Gerais`.
+> O manifesto publico em `output/public/tools_manifest.json` segue o mesmo schema, mas contém apenas as ferramentas de `included_repository_ids`.
 
 ### Estrutura top-level
 | Campo | Tipo | Obrigatorio | Significado |
@@ -111,6 +113,7 @@ Arquivo: `output/usvaleverde/tools_manifest.json`
 | `github_url` | string | sim | Link do repositorio |
 | `pages_url` | string | sim | Link da pagina publicada |
 | `description` | string | sim | Texto do card |
+| `summary` | string | sim | Linha curta do card |
 | `kind` | string | sim | Tipo de icone |
 | `accent` | string | sim | Cor principal |
 | `accent2` | string | sim | Cor secundaria |

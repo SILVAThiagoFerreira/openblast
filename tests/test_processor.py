@@ -31,47 +31,53 @@ def test_processor_builds_manifest(temp_workspace):
     assert manifest["source"]["row_count"] == 15
     assert manifest["counts"]["valid_rows"] == 14
     assert manifest["publication"]["published_tool_count"] == 14
-    assert manifest["counts"]["hub_count"] == 2
+    assert manifest["counts"]["hub_count"] == 4
     assert manifest["publication"]["slug"] == "usvaleverde"
     assert "tool_count" not in manifest["hubs"][0]
     assert "tool_count" not in manifest["hubs"][1]
     assert [hub["title"] for hub in manifest["hubs"]] == [
-        "Ferramentas Gerais",
-        "Ferramentas Locais",
+        "Perfuração",
+        "Plano de Fogo e Desmonte",
+        "Sismografia",
+        "Pessoas",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][0]["tools"]] == [
-        "Delimitações - DXF e KMZ",
-        "Criador de Perfil de Furo de Desmonte",
-        "Report de Monitoramento Sismográfico",
-        "Analisador de Sismograma - Waveform",
-        "Análise de Desvios de Inclinação e Azimute",
+        "Perfil de Furo",
+        "Desvios de Inclinação e Azimute",
+        "Consolidação Plan./Exec.",
+        "Analisador de Furos - OPITDEV",
+        "Relatório de Profundidades - OPITDEV",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][1]["tools"]] == [
-        "Consolidação Plan./Exec. | US Vale Verde",
-        "Tempos e Movimentos | Carregamento de Explosivo",
-        "Plano de Fogo Realizado",
+        "Delimitações - DXF e KMZ",
         "Plano de Fogo Previsto",
-        "Analisador de Furos - OPITDEV",
-        "Criador de Aviso de Desmonte",
-        "Criador de Report de Planejamento de Sismografia",
-        "Relatório de Profundidades - OPITDEV",
-        "Carteira de Habilitação Interna - CHI - Enaex Brasil",
+        "Plano de Fogo Realizado",
+        "Aviso de Desmonte",
+        "Tempos e Movimentos",
+    ]
+    assert [tool["formal_title"] for tool in manifest["hubs"][2]["tools"]] == [
+        "Planejamento de Sismografia",
+        "Monitoramento Sismográfico",
+        "Analisador de Sismograma - Waveform",
+    ]
+    assert [tool["formal_title"] for tool in manifest["hubs"][3]["tools"]] == [
+        "CHI - Habilitação Interna",
     ]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
         "Delimitações - DXF e KMZ",
-        "Consolidação Plan./Exec. | US Vale Verde",
-        "Tempos e Movimentos | Carregamento de Explosivo",
-        "Criador de Perfil de Furo de Desmonte",
+        "Consolidação Plan./Exec.",
+        "Tempos e Movimentos",
+        "Perfil de Furo",
         "Plano de Fogo Realizado",
-        "Report de Monitoramento Sismográfico",
+        "Monitoramento Sismográfico",
         "Analisador de Sismograma - Waveform",
-        "Análise de Desvios de Inclinação e Azimute",
+        "Desvios de Inclinação e Azimute",
         "Plano de Fogo Previsto",
         "Analisador de Furos - OPITDEV",
-        "Criador de Aviso de Desmonte",
-        "Criador de Report de Planejamento de Sismografia",
+        "Aviso de Desmonte",
+        "Planejamento de Sismografia",
         "Relatório de Profundidades - OPITDEV",
-        "Carteira de Habilitação Interna - CHI - Enaex Brasil",
+        "CHI - Habilitação Interna",
     ]
     assert all(tool["repository_id"] != "correcao-de-cargas" for tool in manifest["tools"])
     assert manifest["tools"][1]["description"] == (
@@ -118,14 +124,14 @@ def test_processor_builds_public_manifest(temp_workspace):
     assert manifest["source"]["row_count"] == 15
     assert manifest["counts"]["valid_rows"] == 5
     assert manifest["publication"]["published_tool_count"] == 5
-    assert manifest["counts"]["hub_count"] == 1
+    assert manifest["counts"]["hub_count"] == 3
     assert "tool_count" not in manifest["hubs"][0]
-    assert [hub["title"] for hub in manifest["hubs"]] == ["Ferramentas Gerais"]
+    assert [hub["title"] for hub in manifest["hubs"]] == ["Perfuração", "Plano de Fogo e Desmonte", "Sismografia"]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
         "Delimitações - DXF e KMZ",
-        "Criador de Perfil de Furo de Desmonte",
-        "Report de Monitoramento Sismográfico",
+        "Perfil de Furo",
+        "Monitoramento Sismográfico",
         "Analisador de Sismograma - Waveform",
-        "Análise de Desvios de Inclinação e Azimute",
+        "Desvios de Inclinação e Azimute",
     ]
     assert all(tool["repository_id"] != "correcao-de-cargas" for tool in manifest["tools"])

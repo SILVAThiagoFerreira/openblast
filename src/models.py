@@ -32,6 +32,7 @@ class ToolRecord:
     github_url: str
     pages_url: str
     description: str
+    summary: str
     kind: str
     accent: str
     accent2: str
