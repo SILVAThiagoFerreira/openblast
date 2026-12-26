@@ -97,7 +97,7 @@
       "accent2": "#8dd3ff"
     },
     "pfr-openblast": {
-      "description": "Algoritmo para consolidação de dados do O-PitSurface, DRB e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
+      "description": "Algoritmo para consolidação de dados do O-PitSurface, BMO e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ff5b35"

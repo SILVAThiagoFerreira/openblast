@@ -15,13 +15,14 @@ O padrao visual da OpenBlast neste projeto e de luxo discreto, tecnico e contido
 - Container central de 1180px, fundo branco, Arial/Helvetica.
 - Barra superior: logo OpenBlast pequeno (altura 40px) + wordmark "Open" grafite / "Blast" vermelho à esquerda. No hub US Vale Verde, logo Enaex Brasil à direita (`usvaleverde/assets/enaex-brasil.png`, cópia redimensionada de `VISUAL/Enaex Brasil.png`); o hub público não usa logo Enaex.
 - Título "FERRAMENTAS" em vermelho `#B5121B`, caixa alta, peso regular, 36px. Subtítulo em uma linha, cinza `#4a4f55`.
-- Controles: rótulo pequeno cinza `#8a8f96` ("Buscar ferramenta", "Grupo") acima de campo com borda fina `#c4c7cb` (busca com 42px de altura, largura total); contagem "N de N ferramentas" à direita, pequena, cinza.
+- Controles: rótulo pequeno cinza `#646a72` ("Buscar ferramenta", "Grupo") acima de campo com borda fina `#c4c7cb` (busca com 42px de altura, largura total); contagem "N de N ferramentas" à direita, pequena, cinza.
 - Títulos de seção: texto regular grafite 20px com filete `#e3e3e3` logo abaixo.
 - Cards em grade de 4 colunas (2 em tablet, 1 em mobile): borda fina `#e3e3e3`, fundo branco, sem sombra. Ícone no canto superior esquerdo, título em negrito grafite, status em cinza só quando o manifesto marca `status_indicator: false` (ex.: "Em desenvolvimento"). Hover: a borda passa para rosa suave `#e3b5b8`.
-- Ícones: pictogramas de traço fino (1.3px, `vector-effect: non-scaling-stroke`) dentro de um hexágono de contorno fino (48x42px). Vermelho `#B5121B` para ferramentas ativas; cinza `#8a8f96` para ferramentas em desenvolvimento.
+- Ícones: pictogramas de traço fino (1.3px, `vector-effect: non-scaling-stroke`) dentro de um hexágono de contorno fino (48x42px). Vermelho `#B5121B` para ferramentas ativas; cinza `#646a72` para ferramentas em desenvolvimento.
+- No celular (até 600px) o card é horizontal: ícone à esquerda, título e status à direita.
 - Nao ha tooltip flutuante; a descricao completa fica disponivel apenas para leitores de tela (`sr-only`) e para a busca.
 - Rodapé: filete grafite fino, texto pequeno cinza, em caixa normal (esquerda: "Hub operacional OpenBlast"; direita: "US Vale Verde" ou "Hub público").
-- Paleta da home: vermelho `#B5121B`, grafite `#3d4148`, cinza médio `#8a8f96`, cinza claro `#c4c7cb`, rosa suave `#e3b5b8` (uso de apoio), linha `#e3e3e3`, texto secundário `#4a4f55`. O vermelho de acento `#E20613` fica restrito ao contorno de foco.
+- Paleta da home: vermelho `#B5121B`, grafite `#3d4148`, cinza médio `#646a72`, cinza claro `#c4c7cb`, rosa suave `#e3b5b8` (uso de apoio), linha `#e3e3e3`, texto secundário `#4a4f55`. O vermelho de acento `#E20613` fica restrito ao contorno de foco.
 - Nao usar Google Fonts na home: a fonte é o stack do sistema (Arial/Helvetica).
 
 ## Principios obrigatorios

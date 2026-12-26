@@ -58,6 +58,10 @@ const icons = {
     <path d="M16 30h16" />
     <path d="M20 16h4M20 21h4M20 26h4" />
   `),
+  depth: () => iconSvg(`
+    <path d="M17 12v18M13 30h22" />
+    <path d="M27 12v14M23 22l4 4 4-4" />
+  `),
   warning: () => iconSvg(`
     <path d="M24 11l11 20H13z" />
     <path d="M24 18v6" />
@@ -96,6 +100,7 @@ function iconForTool(tool) {
   if (tool.kind === "target") {
     if (title.includes("desvios")) return icons.compass;
     if (title.includes("aviso")) return icons.warning;
+    if (title.includes("profundidades")) return icons.depth;
     if (title.includes("opitdev")) return icons.borehole;
     if (title.includes("previsto")) return icons.planned;
     return icons.bench;

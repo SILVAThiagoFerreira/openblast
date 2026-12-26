@@ -6,7 +6,7 @@
   --red: #B5121B;
   --graphite: #3d4148;
   --gray-text: #4a4f55;
-  --gray-mid: #8a8f96;
+  --gray-mid: #646a72;
   --gray-light: #c4c7cb;
   --hairline: #e3e3e3;
   --pink-soft: #e3b5b8;
@@ -272,7 +272,9 @@ a { color: inherit; }
   .directory-count { margin-top: 0; }
   .hub-section { margin-top: 36px; }
   .tool-grid { grid-template-columns: minmax(0, 1fr); }
-  .tool-card { min-height: 0; padding: 20px 18px 18px; }
+  .tool-card { display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; column-gap: 14px; min-height: 0; padding: 14px 16px; }
+  .tool-card__hex { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
+  .tool-card__title, .tool-card__status { grid-column: 2; margin-top: 0; }
   .page-footer { margin-top: 44px; flex-direction: column; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {

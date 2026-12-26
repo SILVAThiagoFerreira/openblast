@@ -5,8 +5,8 @@
     "version": "1.0.0",
     "purpose": "Transformar a planilha de repositórios em um manifesto validado para o hub OpenBlast US MVV"
   },
-  "generated_at": "2026-10-18T14:00:21Z",
-  "run_id": "20261018_140021",
+  "generated_at": "2026-12-26T21:19:38Z",
+  "run_id": "20261226_211938",
   "source": {
     "workbook": "input/repositorios_github_pages.xlsx",
     "sheet": "Repositorios",
@@ -16,7 +16,7 @@
       "GitHub",
       "Pages"
     ],
-    "sha256": "8a882f962ee38ec12dfa9f1d8dd0e3b721353c77c24257c2082940a11ff812c6",
+    "sha256": "d0a13745ac78978e2a5d948ec2acafe330cb65f3783ef5c1256f22bf4239ab8c",
     "row_count": 15
   },
   "counts": {
@@ -55,7 +55,7 @@
         {
           "row_number": 2,
           "repository_id": "openblast-plano-de-voo",
-          "formal_title": "Conversor: Boreholes/DXF para Limite DXF e e KMZ (Plano de Voo)",
+          "formal_title": "Delimitações - DXF e KMZ",
           "github_url": "https://github.com/SILVAThiagoFerreira/openblast-plano-de-voo",
           "pages_url": "https://silvathiagoferreira.github.io/openblast-plano-de-voo/",
           "description": "Conversão DXF em poligonal operacional com exportação KMZ para visualização no Google Earth.",
@@ -91,7 +91,7 @@
         {
           "row_number": 7,
           "repository_id": "report-sismografia",
-          "formal_title": "Report de Monitoramento Sismografico",
+          "formal_title": "Report de Monitoramento Sismográfico",
           "github_url": "https://github.com/SILVAThiagoFerreira/report-sismografia",
           "pages_url": "https://silvathiagoferreira.github.io/report-sismografia/",
           "description": "Relatório rápido para dados sismográficos, com foco em consulta visual objetiva e limpa.",
@@ -191,7 +191,7 @@
           "formal_title": "Plano de Fogo Realizado",
           "github_url": "https://github.com/SILVAThiagoFerreira/pfr-openblast",
           "pages_url": "https://silvathiagoferreira.github.io/pfr-openblast/",
-          "description": "Algoritmo para consolidação de dados do O-PitSurface, DRB e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
+          "description": "Algoritmo para consolidação de dados do O-PitSurface, BMO e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
           "kind": "target",
           "accent": "#e20313",
           "accent2": "#ff5b35",
@@ -224,7 +224,7 @@
         {
           "row_number": 12,
           "repository_id": "analizador-de-pre-corte-opitdev",
-          "formal_title": "ANALIZADOR DE FUROS - OPITDEV",
+          "formal_title": "Analisador de Furos - OPITDEV",
           "github_url": "https://github.com/SILVAThiagoFerreira/analizador-de-pre-corte-opitdev",
           "pages_url": "https://silvathiagoferreira.github.io/analizador-de-pre-corte-opitdev/",
           "description": "Analisador local de furos a partir de DXF do O-PitDev, com seleção entre pré-corte e face, tratativas por furo e exportação de lâmina operacional em PNG/PDF.",
@@ -318,7 +318,7 @@
     {
       "row_number": 2,
       "repository_id": "openblast-plano-de-voo",
-      "formal_title": "Conversor: Boreholes/DXF para Limite DXF e e KMZ (Plano de Voo)",
+      "formal_title": "Delimitações - DXF e KMZ",
       "github_url": "https://github.com/SILVAThiagoFerreira/openblast-plano-de-voo",
       "pages_url": "https://silvathiagoferreira.github.io/openblast-plano-de-voo/",
       "description": "Conversão DXF em poligonal operacional com exportação KMZ para visualização no Google Earth.",
@@ -393,7 +393,7 @@
       "formal_title": "Plano de Fogo Realizado",
       "github_url": "https://github.com/SILVAThiagoFerreira/pfr-openblast",
       "pages_url": "https://silvathiagoferreira.github.io/pfr-openblast/",
-      "description": "Algoritmo para consolidação de dados do O-PitSurface, DRB e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
+      "description": "Algoritmo para consolidação de dados do O-PitSurface, BMO e perfuração do cliente em formato modelável de plano de fogo (*.XLSX).",
       "kind": "target",
       "accent": "#e20313",
       "accent2": "#ff5b35",
@@ -408,7 +408,7 @@
     {
       "row_number": 7,
       "repository_id": "report-sismografia",
-      "formal_title": "Report de Monitoramento Sismografico",
+      "formal_title": "Report de Monitoramento Sismográfico",
       "github_url": "https://github.com/SILVAThiagoFerreira/report-sismografia",
       "pages_url": "https://silvathiagoferreira.github.io/report-sismografia/",
       "description": "Relatório rápido para dados sismográficos, com foco em consulta visual objetiva e limpa.",
@@ -480,7 +480,7 @@
     {
       "row_number": 12,
       "repository_id": "analizador-de-pre-corte-opitdev",
-      "formal_title": "ANALIZADOR DE FUROS - OPITDEV",
+      "formal_title": "Analisador de Furos - OPITDEV",
       "github_url": "https://github.com/SILVAThiagoFerreira/analizador-de-pre-corte-opitdev",
       "pages_url": "https://silvathiagoferreira.github.io/analizador-de-pre-corte-opitdev/",
       "description": "Analisador local de furos a partir de DXF do O-PitDev, com seleção entre pré-corte e face, tratativas por furo e exportação de lâmina operacional em PNG/PDF.",

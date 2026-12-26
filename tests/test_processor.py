@@ -40,9 +40,9 @@ def test_processor_builds_manifest(temp_workspace):
         "Ferramentas Locais",
     ]
     assert [tool["formal_title"] for tool in manifest["hubs"][0]["tools"]] == [
-        "Conversor: Boreholes/DXF para Limite DXF e e KMZ (Plano de Voo)",
+        "Delimitações - DXF e KMZ",
         "Criador de Perfil de Furo de Desmonte",
-        "Report de Monitoramento Sismografico",
+        "Report de Monitoramento Sismográfico",
         "Analisador de Sismograma - Waveform",
         "Análise de Desvios de Inclinação e Azimute",
     ]
@@ -51,23 +51,23 @@ def test_processor_builds_manifest(temp_workspace):
         "Tempos e Movimentos | Carregamento de Explosivo",
         "Plano de Fogo Realizado",
         "Plano de Fogo Previsto",
-        "ANALIZADOR DE FUROS - OPITDEV",
+        "Analisador de Furos - OPITDEV",
         "Criador de Aviso de Desmonte",
         "Criador de Report de Planejamento de Sismografia",
         "Relatório de Profundidades - OPITDEV",
         "Carteira de Habilitação Interna - CHI - Enaex Brasil",
     ]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
-        "Conversor: Boreholes/DXF para Limite DXF e e KMZ (Plano de Voo)",
+        "Delimitações - DXF e KMZ",
         "Consolidação Plan./Exec. | US Vale Verde",
         "Tempos e Movimentos | Carregamento de Explosivo",
         "Criador de Perfil de Furo de Desmonte",
         "Plano de Fogo Realizado",
-        "Report de Monitoramento Sismografico",
+        "Report de Monitoramento Sismográfico",
         "Analisador de Sismograma - Waveform",
         "Análise de Desvios de Inclinação e Azimute",
         "Plano de Fogo Previsto",
-        "ANALIZADOR DE FUROS - OPITDEV",
+        "Analisador de Furos - OPITDEV",
         "Criador de Aviso de Desmonte",
         "Criador de Report de Planejamento de Sismografia",
         "Relatório de Profundidades - OPITDEV",
@@ -122,9 +122,9 @@ def test_processor_builds_public_manifest(temp_workspace):
     assert "tool_count" not in manifest["hubs"][0]
     assert [hub["title"] for hub in manifest["hubs"]] == ["Ferramentas Gerais"]
     assert [tool["formal_title"] for tool in manifest["tools"]] == [
-        "Conversor: Boreholes/DXF para Limite DXF e e KMZ (Plano de Voo)",
+        "Delimitações - DXF e KMZ",
         "Criador de Perfil de Furo de Desmonte",
-        "Report de Monitoramento Sismografico",
+        "Report de Monitoramento Sismográfico",
         "Analisador de Sismograma - Waveform",
         "Análise de Desvios de Inclinação e Azimute",
     ]
