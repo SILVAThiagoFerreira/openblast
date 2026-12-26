@@ -251,7 +251,7 @@ a { color: inherit; }
 /* Rodapé */
 .page-footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
   margin: 56px 0 0;
   padding: 14px 0 40px;

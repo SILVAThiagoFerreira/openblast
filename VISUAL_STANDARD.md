@@ -21,7 +21,7 @@ O padrao visual da OpenBlast neste projeto e de luxo discreto, tecnico e contido
 - Ícones: pictogramas de traço fino (1.3px, `vector-effect: non-scaling-stroke`) dentro de um hexágono de contorno fino (48x42px). Vermelho `#B5121B` para ferramentas ativas; cinza `#646a72` para ferramentas em desenvolvimento.
 - No celular (até 600px) o card é horizontal: ícone à esquerda, título e status à direita.
 - Nao ha tooltip flutuante; a descricao completa (`description`) fica disponivel apenas para leitores de tela (`sr-only`) e para a busca.
-- Rodapé: filete cinza-claro `#e3e3e3`, texto pequeno cinza, em caixa normal (esquerda: "Hub operacional OpenBlast"; direita: "US Vale Verde" ou "Hub público").
+- Rodapé: filete cinza-claro `#e3e3e3`, texto pequeno cinza, em caixa normal (só à direita: "US Vale Verde" ou "Hub público"; sem subtítulo no hub US Vale Verde).
 - Paleta da home: vermelho `#B5121B`, grafite `#3d4148`, cinza médio `#646a72`, cinza claro `#c4c7cb`, rosa suave `#e3b5b8` (uso de apoio), linha `#e3e3e3`, texto secundário `#4a4f55`. O vermelho de acento `#E20613` fica restrito ao contorno de foco.
 - Nao usar Google Fonts na home: a fonte é o stack do sistema (Arial/Helvetica).
 
